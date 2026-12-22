@@ -1622,6 +1622,7 @@ constructor(
         rotationY = 0f
         rotation = 0f
         alpha = stableAlpha
+        applyRecentsStyleTransform()
         setIconScaleAndDim(1f)
         setColorTint(0f, 0)
         if (!enableRefactorTaskThumbnail()) {

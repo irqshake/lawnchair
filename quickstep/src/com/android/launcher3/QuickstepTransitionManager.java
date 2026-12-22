@@ -663,14 +663,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         RecentsView overview = mLauncher.getOverviewPanel();
         ObjectAnimator alpha = ObjectAnimator.ofFloat(overview,
                 RecentsView.CONTENT_ALPHA, alphas);
-        alpha.setDuration(contentAlphaDuration);
+        alpha.setDuration(CONTENT_ALPHA_DURATION);
         alpha.setInterpolator(LINEAR);
         anim.play(alpha);
         overview.setFreezeViewVisibility(true);
 
         ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(overview, SCALE_PROPERTY, scales);
         scaleAnim.setInterpolator(AGGRESSIVE_EASE);
-        scaleAnim.setDuration(contentScaleDuration);
+        scaleAnim.setDuration(CONTENT_SCALE_DURATION);
         anim.play(scaleAnim);
 
         return () -> {

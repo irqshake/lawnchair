@@ -77,7 +77,6 @@ enum class AppOpeningAnimation(
     ;
 
     companion object {
-        fun fromValue(value: String): AppOpeningAnimation =
-            entries.find { it.value == value } ?: DEFAULT
+        fun fromValue(value: String): AppOpeningAnimation = entries.find { it.value == value } ?: DEFAULT
     }
 }

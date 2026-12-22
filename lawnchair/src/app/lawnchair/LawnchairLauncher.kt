@@ -439,6 +439,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         val openingAnimation = preferenceManager2.appOpeningAnimation.cached()
         val options = when (openingAnimation) {
             AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+
             AppOpeningAnimation.SCALE_UP -> ActivityOptions.makeScaleUpAnimation(
                 v,
                 0,
@@ -446,6 +447,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 v.measuredWidth,
                 v.measuredHeight,
             )
+
             else -> ActivityOptions.makeClipRevealAnimation(
                 v,
                 left,

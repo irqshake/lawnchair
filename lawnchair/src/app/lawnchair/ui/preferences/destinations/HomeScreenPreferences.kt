@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import app.lawnchair.AppClosingAnimation
 import app.lawnchair.AppOpeningAnimation
 import app.lawnchair.LawnchairApp
 import app.lawnchair.data.iconoverride.IconOverrideRepository
@@ -36,7 +37,6 @@ import app.lawnchair.ui.preferences.components.FeedPreference
 import app.lawnchair.ui.preferences.components.GestureHandlerPreference
 import app.lawnchair.ui.preferences.components.HomeLayoutSettings
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
-import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -160,9 +160,35 @@ fun HomeScreenPreferences(
                     showUnit = "%",
                 )
             }
-            OverlayHandlerPreference(
-                adapter = prefs2.closingAppOverlay.getAdapter(),
+            val closingAnimationAdapter = prefs2.appClosingAnimation.getAdapter()
+            val selectedClosingAnimation = closingAnimationAdapter.state.value
+            val gncEnabled = prefs.enableGnc.getAdapter().state.value
+            val closingAnimationDescription =
+                stringResource(id = selectedClosingAnimation.descriptionRes)
+            val closingPlatformNote =
+                stringResource(id = R.string.app_closing_animation_platform_note)
+            ListPreference(
+                adapter = closingAnimationAdapter,
+                entries = remember(recentsEnabled, gncEnabled) {
+                    AppClosingAnimation.entries.map { animation ->
+                        ListPreferenceEntry(
+                            value = animation,
+                            enabled = recentsEnabled ||
+                                animation == AppClosingAnimation.DEFAULT ||
+                                animation == AppClosingAnimation.SYSTEM_DEFAULT ||
+                                (gncEnabled && animation.overlaySupported),
+                            label = { stringResource(id = animation.labelRes) },
+                        )
+                    }
+                },
                 label = stringResource(id = R.string.app_closing_animation),
+                description = if (recentsEnabled ||
+                    (gncEnabled && selectedClosingAnimation.overlaySupported)
+                ) {
+                    closingAnimationDescription
+                } else {
+                    "$closingAnimationDescription\n$closingPlatformNote"
+                },
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.wallpaper)) {

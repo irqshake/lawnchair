@@ -28,6 +28,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.AppClosingAnimation
 import app.lawnchair.AppOpeningAnimation
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
@@ -52,7 +53,6 @@ import app.lawnchair.ui.popup.toOptionOrderString
 import app.lawnchair.ui.preferences.components.HiddenAppsInSearch
 import app.lawnchair.ui.preferences.data.liveinfo.LiveInformationManager
 import app.lawnchair.util.kotlinxJson
-import app.lawnchair.views.overlay.FullScreenOverlayMode
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.INDEX_DEFAULT
 import com.android.launcher3.LauncherAppState
@@ -485,12 +485,13 @@ class PreferenceManager2 private constructor(private val context: Context) :
         defaultValue = context.resources.getBoolean(R.bool.config_default_enable_fuzzy_search),
     )
 
-    val closingAppOverlay = preference(
+    val appClosingAnimation = preference(
         key = stringPreferencesKey(name = "closing_app_overlay"),
-        defaultValue = FullScreenOverlayMode.fromValue(context.resources.getString(R.string.config_default_overlay)),
-        parse = { FullScreenOverlayMode.fromValue(it) },
+        defaultValue = AppClosingAnimation.fromValue(
+            context.resources.getString(R.string.config_default_overlay),
+        ),
+        parse = { AppClosingAnimation.fromValue(it) },
         save = { it.value },
-        onSet = { reloadHelper.reloadGrid() },
     )
 
     val appOpeningAnimation = preference(

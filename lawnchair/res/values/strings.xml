@@ -230,6 +230,31 @@
     <string name="app_closing_animation">App closing animation</string>
     <string name="overlay_label">Overlay</string>
     <string name="overlay_none">None</string>
+    <string name="app_closing_animation_default">Default</string>
+    <string name="app_closing_animation_default_desc">Balanced closing motion: native window animation with recents, lightweight overlay otherwise</string>
+    <string name="app_closing_animation_settle">Settle</string>
+    <string name="app_closing_animation_settle_desc">Softly shrinks toward the app icon with rounded corners and almost no overshoot</string>
+    <string name="app_closing_animation_glide">Glide</string>
+    <string name="app_closing_animation_glide_desc">Quick, tidy shrink toward the icon with minimal bounce</string>
+    <string name="app_closing_animation_drift">Drift</string>
+    <string name="app_closing_animation_drift_desc">Slides away with a gentle downward drift and fade</string>
+    <string name="app_closing_animation_fade">Fade</string>
+    <string name="app_closing_animation_fade_desc">Simple crossfade with very little rendering work</string>
+    <string name="app_closing_animation_feather">Feather</string>
+    <string name="app_closing_animation_feather_desc">Ultra-light fade with a tiny scale change for low-power devices</string>
+    <string name="app_closing_animation_pocket">Pocket</string>
+    <string name="app_closing_animation_pocket_desc">Fast shrink straight into the app icon without shadows or blur</string>
+    <string name="app_closing_animation_cascade">Cascade</string>
+    <string name="app_closing_animation_cascade_desc">The window recedes while home screen rows settle in sequence</string>
+    <string name="app_closing_animation_iris">Iris</string>
+    <string name="app_closing_animation_iris_desc">A rounded aperture closes smoothly toward the icon</string>
+    <string name="app_closing_animation_magnet">Magnet</string>
+    <string name="app_closing_animation_magnet_desc">Accelerates sharply toward the icon and stops cleanly</string>
+    <string name="app_closing_animation_ripple">Ripple</string>
+    <string name="app_closing_animation_ripple_desc">Gently expands and fades to reveal the home screen</string>
+    <string name="app_closing_animation_system_default">System default</string>
+    <string name="app_closing_animation_system_default_desc">Skips the launcher overlay or uses the standard window motion</string>
+    <string name="app_closing_animation_platform_note">Custom window closing styles require Lawnchair to be the recents provider. With recents disabled, styles run through the launcher overlay when Use GestureNavContract is enabled.</string>
 
     <!--App opening animation-->
     <string name="app_opening_animation">App opening animation</string>

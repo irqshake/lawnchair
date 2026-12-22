@@ -1,27 +1,40 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.views
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.animation.AnimatorSet
-import android.animation.ArgbEvaluator
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
+import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import app.lawnchair.AppClosingAnimation
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.tokens.ColorTokens
-import app.lawnchair.views.overlay.FullScreenOverlayMode
-import com.patrykmichalik.opto.core.firstBlocking
+import app.lawnchair.util.cached
+import kotlin.math.abs
 
 class FullScreenOverlayView @JvmOverloads constructor(
     context: Context,
@@ -29,18 +42,20 @@ class FullScreenOverlayView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ColorTokens.ColorBackground.resolveColor(context)
+        style = Paint.Style.FILL
+    }
+
     private var endX = 0f
     private var endY = 0f
-    private val startColor = ColorTokens.ColorBackground.resolveColor(context)
-    private val endColor = Color.TRANSPARENT
-
     private var cornerRadius = 0f
+    private var currentAnimator: Animator? = null
 
     init {
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-        setBackgroundColor(startColor)
-        clipToOutline = true
+        setBackgroundColor(Color.TRANSPARENT)
+        setWillNotDraw(false)
     }
 
     fun pointyEndView(view: View) {
@@ -50,175 +65,192 @@ class FullScreenOverlayView @JvmOverloads constructor(
         endY = location[1] + view.height / 2f
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, cornerRadius)
-            }
+    override fun onDraw(canvas: Canvas) {
+        val widthF = width.toFloat()
+        val heightF = height.toFloat()
+        if (cornerRadius <= 0f) {
+            canvas.drawRect(0f, 0f, widthF, heightF, paint)
+        } else {
+            canvas.drawRoundRect(0f, 0f, widthF, heightF, cornerRadius, cornerRadius, paint)
         }
     }
 
-    fun suckAnimation(duration: Long = 600, onEnd: (() -> Unit)? = null) {
-        post {
-            if (!isAttachedToWindow) return@post
+    override fun onDetachedFromWindow() {
+        currentAnimator?.cancel()
+        currentAnimator = null
+        super.onDetachedFromWindow()
+    }
 
-            if (endX == 0f || endY == 0f) {
-                endX = width / 2f
-                endY = height / 2f
-            }
-
-            val moveX = ObjectAnimator.ofFloat(this, TRANSLATION_X, 0f, endX - width / 2)
-            val moveY = ObjectAnimator.ofFloat(this, TRANSLATION_Y, 0f, endY - height / 2)
-
-            val scaleAnimator = ValueAnimator.ofFloat(1f, 0.85f, 0.6f, 0.3f, 0.0f).apply {
-                this.duration = duration
-                addUpdateListener { animator ->
-                    val progress = animator.animatedFraction
-                    val scaleFactor = animator.animatedValue as Float
-                    scaleX = scaleFactor
-                    scaleY = scaleFactor
-
-                    val changeScale = progress < 0.8f
-
-                    val minSize = width.coerceAtMost(height) * scaleFactor
-                    cornerRadius = (width / 2f) * progress
-                    outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, if (!changeScale) minSize.toInt() * 6 else view.width, if (!changeScale) minSize.toInt() * 6 else view.height, cornerRadius)
-                        }
-                    }
-                    invalidate()
+    fun startClosingAnimation(
+        style: AppClosingAnimation,
+        onEnd: (() -> Unit)? = null,
+    ) {
+        if (!isAttachedToWindow) {
+            post {
+                if (isAttachedToWindow) {
+                    startClosingAnimation(style, onEnd)
                 }
             }
+            return
+        }
+        if (endX == 0f && endY == 0f) {
+            endX = width / 2f
+            endY = height / 2f
+        }
 
-            val fadeAnimator = ObjectAnimator.ofFloat(this, ALPHA, 1f, 0.0f)
+        resetState()
+        val duration = style.overlayDurationMs.coerceAtLeast(160L)
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = duration
+            interpolator = LinearInterpolator()
+            addUpdateListener { animation ->
+                applyState(style, animation.animatedValue as Float)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var finished = false
 
-            val fadeTriggerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                this.duration = duration
-                addUpdateListener { animator ->
-                    val progress = animator.animatedFraction
-                    if (progress > 0.5f) {
-                        if (!fadeAnimator.isRunning) fadeAnimator.start()
-                    }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (finished) return
+                    finished = true
+                    currentAnimator = null
+                    (parent as? ViewGroup)?.removeView(this@FullScreenOverlayView)
+                    onEnd?.invoke()
                 }
-            }
+            })
+        }
+        currentAnimator = animator
+        animator.start()
+    }
 
-            AnimatorSet().apply {
-                playTogether(
-                    scaleAnimator,
-                    moveX,
-                    moveY,
-                    fadeTriggerAnimator,
-                )
-                play(fadeAnimator).after(fadeTriggerAnimator)
-                this.duration = duration
-                interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        (parent as? ViewGroup)?.removeView(this@FullScreenOverlayView)
-                        onEnd?.invoke()
-                    }
-                })
-                start()
-            }
+    private fun resetState() {
+        alpha = 1f
+        scaleX = 1f
+        scaleY = 1f
+        translationX = 0f
+        translationY = 0f
+        if (cornerRadius != 0f) {
+            cornerRadius = 0f
+            invalidate()
         }
     }
 
-    fun animateIn(duration: Long = 400, onEnd: (() -> Unit)? = null) {
-        post {
-            if (!isAttachedToWindow) return@post
+    private fun applyState(style: AppClosingAnimation, progress: Float) {
+        val dx = endX - width / 2f
+        val dy = endY - height / 2f
+        var targetScale = 1f
+        var targetTranslationX = 0f
+        var targetTranslationY = 0f
+        var targetAlpha = 1f
+        var radiusProgress = 0f
 
-            val colorAnimator =
-                ValueAnimator.ofObject(ArgbEvaluator(), startColor, startColor).apply {
-                    this.duration = duration
-                    interpolator = DecelerateInterpolator()
-                    addUpdateListener { animation ->
-                        setBackgroundColor(animation.animatedValue as Int)
-                    }
+        when (style) {
+            AppClosingAnimation.DEFAULT,
+            AppClosingAnimation.POCKET,
+            AppClosingAnimation.SETTLE,
+            AppClosingAnimation.GLIDE,
+            AppClosingAnimation.IRIS,
+            AppClosingAnimation.MAGNET,
+            -> {
+                val eased = when (style) {
+                    AppClosingAnimation.SETTLE, AppClosingAnimation.IRIS ->
+                        SETTLE_EASE.getInterpolation(progress)
+                    AppClosingAnimation.GLIDE, AppClosingAnimation.POCKET ->
+                        GLIDE_EASE.getInterpolation(progress)
+                    AppClosingAnimation.MAGNET -> SNAP_EASE.getInterpolation(progress)
+                    else -> SMOOTH_EASE.getInterpolation(progress)
                 }
-
-            val fadeAnimator = ObjectAnimator.ofFloat(this, ALPHA, 0f, 1f).apply {
-                this.duration = duration
-                interpolator = DecelerateInterpolator()
+                targetScale = 1f - eased
+                targetTranslationX = dx * eased
+                targetTranslationY = dy * eased
+                radiusProgress = eased
+                targetAlpha = when (style) {
+                    AppClosingAnimation.GLIDE -> fadeAfter(progress, 0.55f)
+                    AppClosingAnimation.MAGNET -> fadeAfter(progress, 0.62f)
+                    AppClosingAnimation.IRIS -> fadeAfter(progress, 0.82f)
+                    AppClosingAnimation.POCKET -> fadeAfter(progress, 0.72f)
+                    AppClosingAnimation.SETTLE -> fadeAfter(progress, 0.78f)
+                    else -> fadeAfter(progress, 0.74f)
+                }
             }
 
-            AnimatorSet().apply {
-                playTogether(colorAnimator, fadeAnimator)
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        onEnd?.invoke()
-                    }
-                })
-                start()
+            AppClosingAnimation.DRIFT -> {
+                val eased = SOFT_EASE.getInterpolation(progress)
+                targetScale = 1f - 0.06f * eased
+                targetTranslationX = dx * 0.15f * eased
+                targetTranslationY = height * 0.12f * eased
+                targetAlpha = 1f - eased
             }
+
+            AppClosingAnimation.FADE -> {
+                targetAlpha = 1f - SOFT_EASE.getInterpolation(progress)
+            }
+
+            AppClosingAnimation.FEATHER -> {
+                val eased = SOFT_EASE.getInterpolation(progress)
+                targetScale = 1f - 0.015f * eased
+                targetAlpha = 1f - eased
+            }
+
+            AppClosingAnimation.RIPPLE -> {
+                val eased = SMOOTH_EASE.getInterpolation(progress)
+                targetScale = 1f + 0.08f * eased
+                targetAlpha = 1f - eased
+            }
+
+            AppClosingAnimation.CASCADE,
+            AppClosingAnimation.SYSTEM_DEFAULT,
+            -> {
+                targetAlpha = 1f - progress
+            }
+        }
+
+        scaleX = targetScale.coerceAtLeast(0.01f)
+        scaleY = targetScale.coerceAtLeast(0.01f)
+        translationX = targetTranslationX
+        translationY = targetTranslationY
+        alpha = targetAlpha.coerceIn(0f, 1f)
+
+        val newRadius = width / 2f * radiusProgress
+        if (abs(newRadius - cornerRadius) > 0.5f) {
+            cornerRadius = newRadius
+            invalidate()
         }
     }
 
-    fun animateOut(duration: Long = 1200, onEnd: (() -> Unit)? = null) {
-        post {
-            if (!isAttachedToWindow) return@post
+    private fun fadeAfter(progress: Float, start: Float): Float {
+        if (progress <= start) return 1f
+        return 1f - SOFT_EASE.getInterpolation((progress - start) / (1f - start))
+    }
 
-            val colorAnimator =
-                ValueAnimator.ofObject(ArgbEvaluator(), startColor, endColor).apply {
-                    this.duration = duration
-                    interpolator = AccelerateInterpolator()
-                    addUpdateListener { animation ->
-                        setBackgroundColor(animation.animatedValue as Int)
-                    }
-                }
-
-            val fadeAnimator = ObjectAnimator.ofFloat(this, ALPHA, 1f, 0f).apply {
-                this.duration = duration
-                interpolator = AccelerateInterpolator()
-            }
-
-            AnimatorSet().apply {
-                playTogether(colorAnimator, fadeAnimator)
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        visibility = INVISIBLE
-                        (parent as? ViewGroup)?.removeView(this@FullScreenOverlayView)
-                        onEnd?.invoke()
-                    }
-                })
-                start()
-            }
-        }
+    companion object {
+        private val SMOOTH_EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        private val SETTLE_EASE = PathInterpolator(0.18f, 0.95f, 0.22f, 1f)
+        private val GLIDE_EASE = PathInterpolator(0.25f, 0.82f, 0.25f, 1f)
+        private val SNAP_EASE = PathInterpolator(0.55f, 0f, 0.15f, 1f)
+        private val SOFT_EASE = PathInterpolator(0.3f, 0.1f, 0.25f, 1f)
     }
 }
 
 fun Activity.showFullScreenOverlay(
-    durationIn: Long = 200,
-    durationOut: Long = 500,
     rootView: ViewGroup? = null,
     endView: View,
     onOverlayReady: () -> Unit,
 ) {
     val pref2 = PreferenceManager2.getInstance(this)
-    val animationMode = pref2.closingAppOverlay.firstBlocking()
+    val selectedStyle = pref2.appClosingAnimation.cached()
+    val style = if (selectedStyle.overlaySupported) {
+        selectedStyle
+    } else {
+        AppClosingAnimation.DEFAULT
+    }
+    if (style == AppClosingAnimation.SYSTEM_DEFAULT) {
+        onOverlayReady()
+        return
+    }
+
     val overlayView = FullScreenOverlayView(this)
     val targetRootView = rootView ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
-
     overlayView.pointyEndView(endView)
     targetRootView?.addView(overlayView)
-
-    when (animationMode) {
-        FullScreenOverlayMode.FADE_IN -> {
-            overlayView.animateIn(durationIn) {
-                overlayView.animateOut(durationOut, onOverlayReady)
-            }
-        }
-
-        FullScreenOverlayMode.SUCK_IN -> {
-            overlayView.suckAnimation(durationOut) {
-                onOverlayReady()
-            }
-        }
-
-        FullScreenOverlayMode.NONE -> {
-            targetRootView?.removeView(overlayView)
-            onOverlayReady()
-        }
-    }
+    overlayView.startClosingAnimation(style, onOverlayReady)
 }

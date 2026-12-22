@@ -137,6 +137,10 @@ public class RectFSpringAnim extends ReleaseCheck {
     protected final float mDampingX;
     protected final float mDampingY;
     protected final float mRectStiffness;
+    private final float mXyStiffnessScale;
+    private final float mXyDampingScale;
+    private final float mScaleStiffnessScale;
+    private final float mScaleDampingScale;
 
     public RectFSpringAnim(SpringConfig config) {
         mStartRect = config.startRect;
@@ -153,6 +157,10 @@ public class RectFSpringAnim extends ReleaseCheck {
         mDampingX = config.dampingX;
         mDampingY = config.dampingY;
         mRectStiffness = config.rectStiffness;
+        mXyStiffnessScale = config.xyStiffnessScale;
+        mXyDampingScale = config.xyDampingScale;
+        mScaleStiffnessScale = config.scaleStiffnessScale;
+        mScaleDampingScale = config.scaleDampingScale;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
@@ -273,8 +281,10 @@ public class RectFSpringAnim extends ReleaseCheck {
             yVelocityPxPerS = adjustVelocity(
                     yVelocityPxPerS, minVelocityYPxPerS, maxVelocityYPxPerS, fallOffFactor);
 
-            float stiffnessX = rp.getFloat(R.dimen.swipe_up_rect_x_stiffness);
-            float dampingX = rp.getFloat(R.dimen.swipe_up_rect_x_damping_ratio);
+            float stiffnessX = rp.getFloat(R.dimen.swipe_up_rect_x_stiffness)
+                    * mXyStiffnessScale;
+            float dampingX = rp.getFloat(R.dimen.swipe_up_rect_x_damping_ratio)
+                    * mXyDampingScale;
             mRectXSpring =
                     new SpringAnimation(this, RECT_CENTER_X)
                             .setSpring(
@@ -285,8 +295,10 @@ public class RectFSpringAnim extends ReleaseCheck {
                             .setStartVelocity(xVelocityPxPerS)
                             .addEndListener(onXEndListener);
 
-            float stiffnessY = rp.getFloat(R.dimen.swipe_up_rect_y_stiffness);
-            float dampingY = rp.getFloat(R.dimen.swipe_up_rect_y_damping_ratio);
+            float stiffnessY = rp.getFloat(R.dimen.swipe_up_rect_y_stiffness)
+                    * mXyStiffnessScale;
+            float dampingY = rp.getFloat(R.dimen.swipe_up_rect_y_damping_ratio)
+                    * mXyDampingScale;
             mRectYSpring =
                     new SpringAnimation(this, RECT_Y)
                             .setSpring(
@@ -298,8 +310,10 @@ public class RectFSpringAnim extends ReleaseCheck {
                             .setStartVelocity(yVelocityPxPerS)
                             .addEndListener(onYEndListener);
 
-            float stiffnessZ = rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness_v2);
-            float dampingZ = rp.getFloat(R.dimen.swipe_up_rect_scale_damping_ratio_v2);
+            float stiffnessZ = rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness_v2)
+                    * mScaleStiffnessScale;
+            float dampingZ = rp.getFloat(R.dimen.swipe_up_rect_scale_damping_ratio_v2)
+                    * mScaleDampingScale;
             mRectScaleAnim =
                     new SpringAnimation(this, RECT_SCALE_PROGRESS)
                             .setSpring(
@@ -341,15 +355,17 @@ public class RectFSpringAnim extends ReleaseCheck {
                     mStiffnessY, onYEndListener);
 
             ResourceProvider rp = DynamicResource.provider(context);
-            float damping = rp.getFloat(R.dimen.swipe_up_rect_scale_damping_ratio);
+            float damping = rp.getFloat(R.dimen.swipe_up_rect_scale_damping_ratio)
+                    * mScaleDampingScale;
 
             // Increase the stiffness for devices where we want the window size to transform
             // quicker.
             boolean shouldUseHigherStiffness = profile != null
                     && (profile.isLandscape || profile.isTablet);
-            float stiffness = shouldUseHigherStiffness
+            float stiffness = (shouldUseHigherStiffness
                     ? rp.getFloat(R.dimen.swipe_up_rect_scale_higher_stiffness)
-                    : rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness);
+                    : rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness))
+                    * mScaleStiffnessScale;
 
             mRectScaleAnim = new SpringAnimation(this, RECT_SCALE_PROGRESS)
                     .setSpring(new SpringForce(1f)
@@ -516,6 +532,10 @@ public class RectFSpringAnim extends ReleaseCheck {
         protected float rectStiffness;
         protected float minVisChange;
         protected int maxVelocityPxPerS;
+        protected float xyStiffnessScale = 1f;
+        protected float xyDampingScale = 1f;
+        protected float scaleStiffnessScale = 1f;
+        protected float scaleDampingScale = 1f;
 
         private SpringConfig(Context context, RectF start, RectF target) {
             startRect = start;
@@ -524,6 +544,23 @@ public class RectFSpringAnim extends ReleaseCheck {
             ResourceProvider rp = DynamicResource.provider(context);
             minVisChange = rp.getDimension(R.dimen.swipe_up_fling_min_visible_change);
             maxVelocityPxPerS = (int) rp.getDimension(R.dimen.swipe_up_max_velocity);
+        }
+
+        protected void applyTuningInternal(float stiffnessScale, float dampingScale,
+                float scaleStiffnessFactor, float scaleDampingFactor) {
+            xyStiffnessScale = clamp(stiffnessScale, 0.5f, 2.5f);
+            xyDampingScale = clamp(dampingScale, 0.7f, 1.4f);
+            scaleStiffnessScale = clamp(scaleStiffnessFactor, 0.5f, 2.5f);
+            scaleDampingScale = clamp(scaleDampingFactor, 0.7f, 1.4f);
+            stiffnessX *= xyStiffnessScale;
+            stiffnessY *= xyStiffnessScale;
+            dampingX = clamp(dampingX * xyDampingScale, 0.4f, 1.6f);
+            dampingY = clamp(dampingY * xyDampingScale, 0.4f, 1.6f);
+            rectStiffness *= scaleStiffnessScale;
+        }
+
+        protected static float clamp(float value, float min, float max) {
+            return Math.max(min, Math.min(max, value));
         }
     }
 
@@ -553,6 +590,12 @@ public class RectFSpringAnim extends ReleaseCheck {
             rectStiffness = shouldUseHigherStiffness
                     ? rp.getFloat(R.dimen.swipe_up_rect_scale_higher_stiffness)
                     : rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness);
+        }
+
+        public void applyTuning(float stiffnessScale, float dampingScale,
+                float scaleStiffnessFactor, float scaleDampingFactor) {
+            applyTuningInternal(stiffnessScale, dampingScale,
+                    scaleStiffnessFactor, scaleDampingFactor);
         }
 
         private @Tracking int getDefaultTracking(@Nullable DeviceProfile deviceProfile) {
@@ -587,10 +630,10 @@ public class RectFSpringAnim extends ReleaseCheck {
     /**
      * Spring configuration parameters for Taskbar/Hotseat items on devices that have a taskbar.
      */
-    public static class TaskbarHotseatSpringConfig extends SpringConfig {
+    public static class TaskbarHotseatSpringConfig extends DefaultSpringConfig {
 
         public TaskbarHotseatSpringConfig(Context context, RectF start, RectF target) {
-            super(context, start, target);
+            super(context, null, start, target);
 
             ResourceProvider rp = DynamicResource.provider(context);
             tracking = TRACKING_CENTER;
@@ -599,6 +642,12 @@ public class RectFSpringAnim extends ReleaseCheck {
             dampingX = rp.getFloat(R.dimen.taskbar_swipe_up_rect_x_damping);
             dampingY = rp.getFloat(R.dimen.taskbar_swipe_up_rect_y_damping);
             rectStiffness = rp.getFloat(R.dimen.taskbar_swipe_up_rect_scale_stiffness);
+        }
+
+        public void applyTuning(float stiffnessScale, float dampingScale,
+                float scaleStiffnessFactor, float scaleDampingFactor) {
+            applyTuningInternal(stiffnessScale, dampingScale,
+                    scaleStiffnessFactor, scaleDampingFactor);
         }
     }
 

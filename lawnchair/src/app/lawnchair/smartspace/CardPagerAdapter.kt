@@ -33,11 +33,6 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
     private var smartspaceTargets = targets
     private val holders = SparseArray<ViewHolder>()
 
-    override fun hasStableIds() = true
-
-    override fun getItemId(position: Int): Long =
-        smartspaceTargets.getOrNull(position)?.id?.hashCode()?.toLong() ?: NO_ITEM_ID
-
     fun setTargets(newTargets: List<SmartspaceTarget>) {
         if (newTargets == targets) return
         targets.clear()
@@ -121,8 +116,4 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
         val card: BcSmartspaceCard,
         var target: SmartspaceTarget,
     )
-
-    private companion object {
-        const val NO_ITEM_ID = -1L
-    }
 }

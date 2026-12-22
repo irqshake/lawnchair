@@ -482,51 +482,71 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun getFallbackOpeningAnimationRes(style: AppOpeningAnimation, speedPercent: Int): Int {
+        // Higher speed percentages mean faster animations (shorter durations), matching the
+        // Quickstep opening animation spec.
         val speedIndex = when {
-            speedPercent < 80 -> 0
-            speedPercent <= 125 -> 1
-            else -> 2
+            speedPercent >= 160 -> 0
+            speedPercent >= 120 -> 1
+            speedPercent >= 95 -> 2
+            speedPercent >= 75 -> 3
+            else -> 4
         }
         val animations = when (style) {
             AppOpeningAnimation.FAST -> intArrayOf(
-                R.anim.open_fast_quick,
+                R.anim.open_fast_fastest,
+                R.anim.open_fast_faster,
                 R.anim.open_fast_normal,
-                R.anim.open_fast_slow,
+                R.anim.open_fast_slower,
+                R.anim.open_fast_slowest,
             )
             AppOpeningAnimation.FADE -> intArrayOf(
-                R.anim.open_fade_quick,
+                R.anim.open_fade_fastest,
+                R.anim.open_fade_faster,
                 R.anim.open_fade_normal,
-                R.anim.open_fade_slow,
+                R.anim.open_fade_slower,
+                R.anim.open_fade_slowest,
             )
             AppOpeningAnimation.SCALE_UP -> intArrayOf(
-                R.anim.open_scale_up_quick,
+                R.anim.open_scale_up_fastest,
+                R.anim.open_scale_up_faster,
                 R.anim.open_scale_up_normal,
-                R.anim.open_scale_up_slow,
+                R.anim.open_scale_up_slower,
+                R.anim.open_scale_up_slowest,
             )
             AppOpeningAnimation.SILKY -> intArrayOf(
-                R.anim.open_silky_quick,
+                R.anim.open_silky_fastest,
+                R.anim.open_silky_faster,
                 R.anim.open_silky_normal,
-                R.anim.open_silky_slow,
+                R.anim.open_silky_slower,
+                R.anim.open_silky_slowest,
             )
             AppOpeningAnimation.FLUID -> intArrayOf(
-                R.anim.open_fluid_quick,
+                R.anim.open_fluid_fastest,
+                R.anim.open_fluid_faster,
                 R.anim.open_fluid_normal,
-                R.anim.open_fluid_slow,
+                R.anim.open_fluid_slower,
+                R.anim.open_fluid_slowest,
             )
             AppOpeningAnimation.BLOOM -> intArrayOf(
-                R.anim.open_bloom_quick,
+                R.anim.open_bloom_fastest,
+                R.anim.open_bloom_faster,
                 R.anim.open_bloom_normal,
-                R.anim.open_bloom_slow,
+                R.anim.open_bloom_slower,
+                R.anim.open_bloom_slowest,
             )
             AppOpeningAnimation.RISE -> intArrayOf(
-                R.anim.open_rise_quick,
+                R.anim.open_rise_fastest,
+                R.anim.open_rise_faster,
                 R.anim.open_rise_normal,
-                R.anim.open_rise_slow,
+                R.anim.open_rise_slower,
+                R.anim.open_rise_slowest,
             )
             AppOpeningAnimation.POP -> intArrayOf(
-                R.anim.open_pop_quick,
+                R.anim.open_pop_fastest,
+                R.anim.open_pop_faster,
                 R.anim.open_pop_normal,
-                R.anim.open_pop_slow,
+                R.anim.open_pop_slower,
+                R.anim.open_pop_slowest,
             )
             else -> return 0
         }

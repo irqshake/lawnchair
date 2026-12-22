@@ -17,15 +17,15 @@
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:shareInterpolator="false">
     <alpha
-        android:duration="115"
+        android:duration="455"
         android:fromAlpha="0.35"
         android:toAlpha="1.0"
         android:interpolator="@android:interpolator/decelerate_quad" />
     <scale
-        android:duration="210"
-        android:fromXScale="0.7"
+        android:duration="830"
+        android:fromXScale="0.6"
         android:toXScale="1.0"
-        android:fromYScale="0.7"
+        android:fromYScale="0.6"
         android:toYScale="1.0"
         android:pivotX="50%p"
         android:pivotY="50%p"

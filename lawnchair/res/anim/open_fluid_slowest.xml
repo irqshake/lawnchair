@@ -17,8 +17,17 @@
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:shareInterpolator="false">
     <alpha
-        android:duration="145"
+        android:duration="720"
         android:fromAlpha="0.0"
         android:toAlpha="1.0"
-        android:interpolator="@android:interpolator/decelerate_quad" />
+        android:interpolator="@android:interpolator/decelerate_cubic" />
+    <scale
+        android:duration="720"
+        android:fromXScale="0.94"
+        android:toXScale="1.0"
+        android:fromYScale="0.94"
+        android:toYScale="1.0"
+        android:pivotX="50%p"
+        android:pivotY="50%p"
+        android:interpolator="@android:interpolator/decelerate_cubic" />
 </set>

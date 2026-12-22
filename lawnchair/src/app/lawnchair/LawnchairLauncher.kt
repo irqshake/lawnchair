@@ -450,14 +450,31 @@ class LawnchairLauncher : QuickstepLauncher() {
             else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
         }
         val options = if (customAnimationRes != 0) {
-            LawnchairQuickstepCompat.activityOptionsCompat.makeCustomAnimation(
-                this,
-                customAnimationRes,
-                0,
-                Executors.MAIN_EXECUTOR.handler,
-                null,
-            ) {
-                callbacks.executeAllAndDestroy()
+            // On Android 13+, custom animations are ignored for task launches unless the
+            // transition is allowed to override the task transition. The compat helper uses
+            // makeCustomAnimation(), which does not set that flag, so the system falls back to
+            // its own task animation. makeCustomTaskAnimation() sets the flag and lets the
+            // window animation below actually run when recents/remote animations are unavailable.
+            if (Utilities.ATLEAST_T) {
+                ActivityOptions.makeCustomTaskAnimation(
+                    this,
+                    customAnimationRes,
+                    0,
+                    Executors.MAIN_EXECUTOR.handler,
+                    null,
+                ) {
+                    callbacks.executeAllAndDestroy()
+                }
+            } else {
+                LawnchairQuickstepCompat.activityOptionsCompat.makeCustomAnimation(
+                    this,
+                    customAnimationRes,
+                    0,
+                    Executors.MAIN_EXECUTOR.handler,
+                    null,
+                ) {
+                    callbacks.executeAllAndDestroy()
+                }
             }
         } else {
             when (openingAnimation) {

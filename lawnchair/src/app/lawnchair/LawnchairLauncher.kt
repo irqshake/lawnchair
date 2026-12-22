@@ -446,7 +446,9 @@ class LawnchairLauncher : QuickstepLauncher() {
         val callbacks = RunnableList()
         val customAnimationRes = when (openingAnimation) {
             AppOpeningAnimation.DEFAULT,
-            AppOpeningAnimation.SYSTEM_DEFAULT -> 0
+            AppOpeningAnimation.SYSTEM_DEFAULT,
+            -> 0
+
             else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
         }
         val options = if (customAnimationRes != 0) {
@@ -499,6 +501,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_fast_slower,
                 R.anim.open_fast_slowest,
             )
+
             AppOpeningAnimation.FADE -> intArrayOf(
                 R.anim.open_fade_fastest,
                 R.anim.open_fade_faster,
@@ -506,6 +509,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_fade_slower,
                 R.anim.open_fade_slowest,
             )
+
             AppOpeningAnimation.SCALE_UP -> intArrayOf(
                 R.anim.open_scale_up_fastest,
                 R.anim.open_scale_up_faster,
@@ -513,6 +517,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_scale_up_slower,
                 R.anim.open_scale_up_slowest,
             )
+
             AppOpeningAnimation.SILKY -> intArrayOf(
                 R.anim.open_silky_fastest,
                 R.anim.open_silky_faster,
@@ -520,6 +525,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_silky_slower,
                 R.anim.open_silky_slowest,
             )
+
             AppOpeningAnimation.FLUID -> intArrayOf(
                 R.anim.open_fluid_fastest,
                 R.anim.open_fluid_faster,
@@ -527,6 +533,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_fluid_slower,
                 R.anim.open_fluid_slowest,
             )
+
             AppOpeningAnimation.BLOOM -> intArrayOf(
                 R.anim.open_bloom_fastest,
                 R.anim.open_bloom_faster,
@@ -534,6 +541,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_bloom_slower,
                 R.anim.open_bloom_slowest,
             )
+
             AppOpeningAnimation.RISE -> intArrayOf(
                 R.anim.open_rise_fastest,
                 R.anim.open_rise_faster,
@@ -541,6 +549,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_rise_slower,
                 R.anim.open_rise_slowest,
             )
+
             AppOpeningAnimation.POP -> intArrayOf(
                 R.anim.open_pop_fastest,
                 R.anim.open_pop_faster,
@@ -548,6 +557,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 R.anim.open_pop_slower,
                 R.anim.open_pop_slowest,
             )
+
             else -> return 0
         }
         return animations[speedIndex]

@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import app.lawnchair.AppOpeningAnimation
 import app.lawnchair.LawnchairApp
 import app.lawnchair.data.iconoverride.IconOverrideRepository
 import app.lawnchair.nexuslauncher.OverlayCallbackImpl
@@ -38,6 +39,7 @@ import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -123,6 +125,29 @@ fun HomeScreenPreferences(
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
             HomeScreenTextColorPreference()
+            val openingAnimationAdapter = prefs2.appOpeningAnimation.getAdapter()
+            ListPreference(
+                adapter = openingAnimationAdapter,
+                entries = remember {
+                    AppOpeningAnimation.entries.map { animation ->
+                        ListPreferenceEntry(
+                            value = animation,
+                            label = { stringResource(id = animation.labelRes) },
+                        )
+                    }
+                },
+                label = stringResource(id = R.string.app_opening_animation),
+                description = stringResource(id = openingAnimationAdapter.state.value.descriptionRes),
+            )
+            ExpandAndShrink(visible = openingAnimationAdapter.state.value != AppOpeningAnimation.SYSTEM_DEFAULT) {
+                SliderPreference(
+                    label = stringResource(id = R.string.app_opening_animation_speed),
+                    adapter = prefs2.appOpeningAnimationSpeed.getAdapter(),
+                    valueRange = 50..200,
+                    step = 10,
+                    showUnit = "%",
+                )
+            }
             OverlayHandlerPreference(
                 adapter = prefs2.closingAppOverlay.getAdapter(),
                 label = stringResource(id = R.string.app_closing_animation),

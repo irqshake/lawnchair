@@ -436,15 +436,24 @@ class LawnchairLauncher : QuickstepLauncher() {
                 height = bounds.height()
             }
         }
-        val options = Utilities.allowBGLaunch(
-            ActivityOptions.makeClipRevealAnimation(
+        val openingAnimation = preferenceManager2.appOpeningAnimation.cached()
+        val options = when (openingAnimation) {
+            AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+            AppOpeningAnimation.SCALE_UP -> ActivityOptions.makeScaleUpAnimation(
+                v,
+                0,
+                0,
+                v.measuredWidth,
+                v.measuredHeight,
+            )
+            else -> ActivityOptions.makeClipRevealAnimation(
                 v,
                 left,
                 top,
                 width,
                 height,
-            ),
-        )
+            )
+        }.let(Utilities::allowBGLaunch)
         if (Utilities.ATLEAST_T) {
             options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_ICON
         }

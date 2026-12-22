@@ -231,6 +231,30 @@
     <string name="overlay_label">Overlay</string>
     <string name="overlay_none">None</string>
 
+    <!--App opening animation-->
+    <string name="app_opening_animation">App opening animation</string>
+    <string name="app_opening_animation_speed">Animation speed</string>
+    <string name="app_opening_animation_default">Default</string>
+    <string name="app_opening_animation_default_desc">Standard icon-to-window transition</string>
+    <string name="app_opening_animation_fast">Fast</string>
+    <string name="app_opening_animation_fast_desc">Snappier icon-to-window transition with reduced shadows</string>
+    <string name="app_opening_animation_fade">Fade</string>
+    <string name="app_opening_animation_fade_desc">The app window fades in over the home screen</string>
+    <string name="app_opening_animation_scale_up">Scale up</string>
+    <string name="app_opening_animation_scale_up_desc">The app window scales up from the center</string>
+    <string name="app_opening_animation_silky">Silky</string>
+    <string name="app_opening_animation_silky_desc">Long, fluid zoom from the icon with a late fade</string>
+    <string name="app_opening_animation_fluid">Fluid</string>
+    <string name="app_opening_animation_fluid_desc">Quick, decisive icon morph with minimal shadow</string>
+    <string name="app_opening_animation_bloom">Bloom</string>
+    <string name="app_opening_animation_bloom_desc">Soft centered expansion with a gentle fade</string>
+    <string name="app_opening_animation_rise">Rise</string>
+    <string name="app_opening_animation_rise_desc">The app window rises from the bottom while fading in</string>
+    <string name="app_opening_animation_pop">Pop</string>
+    <string name="app_opening_animation_pop_desc">A bouncy scale-up with a subtle overshoot</string>
+    <string name="app_opening_animation_system_default">System default</string>
+    <string name="app_opening_animation_system_default_desc">Uses the system default activity transition</string>
+
     <!--
 
     Notifications

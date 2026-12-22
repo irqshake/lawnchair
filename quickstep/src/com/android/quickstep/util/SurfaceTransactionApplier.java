@@ -100,15 +100,24 @@ public class SurfaceTransactionApplier extends ReleaseCheck {
      *               this method to avoid synchronization issues.
      */
     public void scheduleApply(SurfaceTransaction params) {
+        scheduleApply(params.getTransaction());
+    }
+
+    /**
+     * Same as {@link #scheduleApply(SurfaceTransaction)} but accepts the underlying
+     * {@link Transaction} directly, avoiding the wrapper allocation on hot animation paths.
+     *
+     * @param t The transaction to apply. DO NOT MODIFY it after passing it to this method.
+     */
+    public void scheduleApply(Transaction t) {
         if (!mInitialized) {
-            params.getTransaction().apply();
+            t.apply();
             return;
         }
         View view = mTargetViewRootImpl.getView();
         if (view == null) {
             return;
         }
-        Transaction t = params.getTransaction();
 
         mLastSequenceNumber++;
         final int toApplySeqNo = mLastSequenceNumber;

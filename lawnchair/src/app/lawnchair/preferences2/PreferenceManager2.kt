@@ -28,6 +28,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.AppOpeningAnimation
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
@@ -490,6 +491,19 @@ class PreferenceManager2 private constructor(private val context: Context) :
         parse = { FullScreenOverlayMode.fromValue(it) },
         save = { it.value },
         onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val appOpeningAnimation = preference(
+        key = stringPreferencesKey(name = "app_opening_animation"),
+        defaultValue = AppOpeningAnimation.DEFAULT,
+        parse = { AppOpeningAnimation.fromValue(it) },
+        save = { it.value },
+    )
+
+    // Stored as a percentage: 100 = 1.0x, 150 = 1.5x faster.
+    val appOpeningAnimationSpeed = preference(
+        key = intPreferencesKey(name = "app_opening_animation_speed"),
+        defaultValue = 100,
     )
 
     val matchHotseatQsbStyle = preference(

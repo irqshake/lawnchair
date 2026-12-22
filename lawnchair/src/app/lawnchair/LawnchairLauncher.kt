@@ -473,6 +473,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         } else {
             when (openingAnimation) {
                 AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+
                 AppOpeningAnimation.SCALE_UP -> ActivityOptions.makeScaleUpAnimation(
                     v,
                     left,

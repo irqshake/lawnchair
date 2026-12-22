@@ -154,9 +154,12 @@ class FullScreenOverlayView @JvmOverloads constructor(
                 val eased = when (style) {
                     AppClosingAnimation.SETTLE, AppClosingAnimation.IRIS ->
                         SETTLE_EASE.getInterpolation(progress)
+
                     AppClosingAnimation.GLIDE, AppClosingAnimation.POCKET ->
                         GLIDE_EASE.getInterpolation(progress)
+
                     AppClosingAnimation.MAGNET -> SNAP_EASE.getInterpolation(progress)
+
                     else -> SMOOTH_EASE.getInterpolation(progress)
                 }
                 targetScale = 1f - eased

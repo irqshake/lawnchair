@@ -415,7 +415,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
-        if (!LawnchairApp.isRecentsEnabled) {
+        if (!LawnchairApp.isQuickstepCompatible) {
             return getActivityLaunchOptionsDefault(v, item)
         }
         return runCatching {
@@ -426,6 +426,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun getActivityLaunchOptionsDefault(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        val callbacks = RunnableList()
         var left = 0
         var top = 0
         var width = v!!.measuredWidth
@@ -442,45 +443,9 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
         val openingAnimation = preferenceManager2.appOpeningAnimation.cached()
-        val speedPercent = preferenceManager2.appOpeningAnimationSpeed.cached()
-        val callbacks = RunnableList()
-        val customAnimationRes = when (openingAnimation) {
-            AppOpeningAnimation.DEFAULT,
-            AppOpeningAnimation.SYSTEM_DEFAULT -> 0
-            else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
-        }
-        val options = if (customAnimationRes != 0) {
-            // On Android 13+, custom animations are ignored for task launches unless the
-            // transition is allowed to override the task transition. The compat helper uses
-            // makeCustomAnimation(), which does not set that flag, so the system falls back to
-            // its own task animation. makeCustomTaskAnimation() sets the flag and lets the
-            // window animation below actually run when recents/remote animations are unavailable.
-            if (Utilities.ATLEAST_T) {
-                ActivityOptions.makeCustomTaskAnimation(
-                    this,
-                    customAnimationRes,
-                    0,
-                    Executors.MAIN_EXECUTOR.handler,
-                    null,
-                ) {
-                    callbacks.executeAllAndDestroy()
-                }
-            } else {
-                LawnchairQuickstepCompat.activityOptionsCompat.makeCustomAnimation(
-                    this,
-                    customAnimationRes,
-                    0,
-                    Executors.MAIN_EXECUTOR.handler,
-                    null,
-                ) {
-                    callbacks.executeAllAndDestroy()
-                }
-            }
-        } else {
-            when (openingAnimation) {
-                AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
-                else -> ActivityOptions.makeClipRevealAnimation(v, left, top, width, height)
-            }
+        val options = when (openingAnimation) {
+            AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+            else -> ActivityOptions.makeClipRevealAnimation(v, left, top, width, height)
         }
         Utilities.allowBGLaunch(options)
         if (Utilities.ATLEAST_T) {
@@ -496,78 +461,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
         return ActivityOptionsWrapper(options, callbacks)
-    }
-
-    private fun getFallbackOpeningAnimationRes(style: AppOpeningAnimation, speedPercent: Int): Int {
-        // Higher speed percentages mean faster animations (shorter durations), matching the
-        // Quickstep opening animation spec.
-        val speedIndex = when {
-            speedPercent >= 160 -> 0
-            speedPercent >= 120 -> 1
-            speedPercent >= 95 -> 2
-            speedPercent >= 75 -> 3
-            else -> 4
-        }
-        val animations = when (style) {
-            AppOpeningAnimation.FAST -> intArrayOf(
-                R.anim.open_fast_fastest,
-                R.anim.open_fast_faster,
-                R.anim.open_fast_normal,
-                R.anim.open_fast_slower,
-                R.anim.open_fast_slowest,
-            )
-            AppOpeningAnimation.FADE -> intArrayOf(
-                R.anim.open_fade_fastest,
-                R.anim.open_fade_faster,
-                R.anim.open_fade_normal,
-                R.anim.open_fade_slower,
-                R.anim.open_fade_slowest,
-            )
-            AppOpeningAnimation.SCALE_UP -> intArrayOf(
-                R.anim.open_scale_up_fastest,
-                R.anim.open_scale_up_faster,
-                R.anim.open_scale_up_normal,
-                R.anim.open_scale_up_slower,
-                R.anim.open_scale_up_slowest,
-            )
-            AppOpeningAnimation.SILKY -> intArrayOf(
-                R.anim.open_silky_fastest,
-                R.anim.open_silky_faster,
-                R.anim.open_silky_normal,
-                R.anim.open_silky_slower,
-                R.anim.open_silky_slowest,
-            )
-            AppOpeningAnimation.FLUID -> intArrayOf(
-                R.anim.open_fluid_fastest,
-                R.anim.open_fluid_faster,
-                R.anim.open_fluid_normal,
-                R.anim.open_fluid_slower,
-                R.anim.open_fluid_slowest,
-            )
-            AppOpeningAnimation.BLOOM -> intArrayOf(
-                R.anim.open_bloom_fastest,
-                R.anim.open_bloom_faster,
-                R.anim.open_bloom_normal,
-                R.anim.open_bloom_slower,
-                R.anim.open_bloom_slowest,
-            )
-            AppOpeningAnimation.RISE -> intArrayOf(
-                R.anim.open_rise_fastest,
-                R.anim.open_rise_faster,
-                R.anim.open_rise_normal,
-                R.anim.open_rise_slower,
-                R.anim.open_rise_slowest,
-            )
-            AppOpeningAnimation.POP -> intArrayOf(
-                R.anim.open_pop_fastest,
-                R.anim.open_pop_faster,
-                R.anim.open_pop_normal,
-                R.anim.open_pop_slower,
-                R.anim.open_pop_slowest,
-            )
-            else -> return 0
-        }
-        return animations[speedIndex]
     }
 
     override fun onResume() {

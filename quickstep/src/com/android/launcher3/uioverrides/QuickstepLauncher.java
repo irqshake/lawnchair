@@ -283,10 +283,12 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer 
         mActionsView.updateDimension(getDeviceProfile(), overviewPanel.getLastComputedTaskSize());
         mActionsView.updateVerticalMargin(DisplayController.getNavigationMode(this));
 
-        if (LawnchairApp.isRecentsEnabled()) {
+        if (LawnchairApp.isQuickstepCompatible()) {
             mAppTransitionManager = buildAppTransitionManager();
-            mAppTransitionManager.registerRemoteAnimations();
-            mAppTransitionManager.registerRemoteTransitions();
+            if (LawnchairApp.isRecentsEnabled()) {
+                mAppTransitionManager.registerRemoteAnimations();
+                mAppTransitionManager.registerRemoteTransitions();
+            }
         }
 
         mTISBindHelper = new TISBindHelper(this, this::onTISConnected);

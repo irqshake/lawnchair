@@ -232,6 +232,9 @@ class LawnchairApp : Application() {
         val isRecentsEnabled: Boolean get() = instance.recentsEnabled
 
         @JvmStatic
+        val isQuickstepCompatible: Boolean get() = instance.compatible
+
+        @JvmStatic
         val isAtleastT: Boolean get() = instance.isAtleastT
 
         fun Launcher.showQuickstepWarningIfNecessary() {

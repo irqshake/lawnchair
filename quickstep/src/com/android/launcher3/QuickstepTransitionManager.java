@@ -265,8 +265,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     private RemoteAnimationFactory mWallpaperOpenTransitionRunner;
     private RemoteTransition mLauncherOpenTransition;
-    private boolean mRemoteAnimationsRegistered;
-    private boolean mRemoteTransitionsRegistered;
 
     private final RemoteAnimationCoordinateTransfer mCoordinateTransfer;
 
@@ -1450,7 +1448,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         addRemoteAnimations(definition);
         try {
             mLauncher.registerRemoteAnimations(definition);
-            mRemoteAnimationsRegistered = true;
         } catch (Throwable t) {
             // Ignore
         }
@@ -1513,7 +1510,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         homeCheck.mRequirements[1].mModes = new int[]{TRANSIT_CLOSE, TRANSIT_TO_BACK};
         SystemUiProxy.INSTANCE.get(mLauncher)
                 .registerRemoteTransition(mLauncherOpenTransition, homeCheck);
-        mRemoteTransitionsRegistered = true;
         if (mBackAnimationController != null) {
             mBackAnimationController.registerComponentCallbacks();
             mBackAnimationController.registerBackCallbacks(mHandler);
@@ -1530,10 +1526,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     private void unregisterRemoteAnimations() {
-        if (SEPARATE_RECENTS_ACTIVITY.get() || !mRemoteAnimationsRegistered) {
+        if (SEPARATE_RECENTS_ACTIVITY.get()) {
             return;
         }
-        mRemoteAnimationsRegistered = false;
         mLauncher.unregisterRemoteAnimations();
 
         // Also clear strong references to the runners registered with the remote animation
@@ -1544,10 +1539,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     protected void unregisterRemoteTransitions() {
-        if (!mRemoteTransitionsRegistered) {
-            return;
-        }
-        mRemoteTransitionsRegistered = false;
         if (ENABLE_SHELL_TRANSITIONS) {
             SystemUiProxy.INSTANCE.get(mLauncher).unshareTransactionQueue();
         }

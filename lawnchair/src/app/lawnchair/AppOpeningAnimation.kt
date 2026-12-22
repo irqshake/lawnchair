@@ -76,7 +76,17 @@ enum class AppOpeningAnimation(
     ),
     ;
 
+    /**
+     * Whether this animation needs Lawnchair to be the system recents provider. The platform
+     * ignores custom window animation resources for task launches from other launchers, so only
+     * [DEFAULT], [SCALE_UP] and [SYSTEM_DEFAULT] are honored without that role.
+     */
+    val requiresRecents: Boolean
+        get() = this !in platformSupported
+
     companion object {
+        val platformSupported = setOf(DEFAULT, SCALE_UP, SYSTEM_DEFAULT)
+
         fun fromValue(value: String): AppOpeningAnimation = entries.find { it.value == value } ?: DEFAULT
     }
 }

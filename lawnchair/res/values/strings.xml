@@ -254,6 +254,7 @@
     <string name="app_opening_animation_pop_desc">A bouncy scale-up with a subtle overshoot</string>
     <string name="app_opening_animation_system_default">System default</string>
     <string name="app_opening_animation_system_default_desc">Uses the system default activity transition</string>
+    <string name="app_opening_animation_platform_note">Animation speed and custom styles require Lawnchair to be the recents provider. Default, Scale up and System default remain available.</string>
 
     <!--
 

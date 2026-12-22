@@ -126,20 +126,32 @@ fun HomeScreenPreferences(
         PreferenceGroup(heading = stringResource(R.string.style)) {
             HomeScreenTextColorPreference()
             val openingAnimationAdapter = prefs2.appOpeningAnimation.getAdapter()
+            val recentsEnabled = LawnchairApp.isRecentsEnabled
+            val selectedOpeningAnimation = openingAnimationAdapter.state.value
+            val openingAnimationDescription = stringResource(id = selectedOpeningAnimation.descriptionRes)
+            val platformNote = stringResource(id = R.string.app_opening_animation_platform_note)
             ListPreference(
                 adapter = openingAnimationAdapter,
-                entries = remember {
+                entries = remember(recentsEnabled) {
                     AppOpeningAnimation.entries.map { animation ->
                         ListPreferenceEntry(
                             value = animation,
+                            enabled = recentsEnabled || !animation.requiresRecents,
                             label = { stringResource(id = animation.labelRes) },
                         )
                     }
                 },
                 label = stringResource(id = R.string.app_opening_animation),
-                description = stringResource(id = openingAnimationAdapter.state.value.descriptionRes),
+                description = if (recentsEnabled) {
+                    openingAnimationDescription
+                } else {
+                    "$openingAnimationDescription\n$platformNote"
+                },
             )
-            ExpandAndShrink(visible = openingAnimationAdapter.state.value != AppOpeningAnimation.SYSTEM_DEFAULT) {
+            ExpandAndShrink(
+                visible = selectedOpeningAnimation != AppOpeningAnimation.SYSTEM_DEFAULT &&
+                    (recentsEnabled || !Utilities.ATLEAST_T),
+            ) {
                 SliderPreference(
                     label = stringResource(id = R.string.app_opening_animation_speed),
                     adapter = prefs2.appOpeningAnimationSpeed.getAdapter(),

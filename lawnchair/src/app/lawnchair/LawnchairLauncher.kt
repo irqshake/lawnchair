@@ -444,12 +444,21 @@ class LawnchairLauncher : QuickstepLauncher() {
         val openingAnimation = preferenceManager2.appOpeningAnimation.cached()
         val speedPercent = preferenceManager2.appOpeningAnimationSpeed.cached()
         val callbacks = RunnableList()
-        val customAnimationRes = when (openingAnimation) {
-            AppOpeningAnimation.DEFAULT,
-            AppOpeningAnimation.SYSTEM_DEFAULT,
-            -> 0
+        // Android 13+ ignores custom window animations for task launches unless the caller
+        // holds the recents-provider permission (makeCustomTaskAnimation). Only the platform
+        // built-in override animations (clip reveal and scale up) are honored for third-party
+        // launchers, so use those on Android 13+ and keep custom XML animations for older
+        // releases where the legacy app transition still runs them.
+        val customAnimationRes = if (Utilities.ATLEAST_T) {
+            0
+        } else {
+            when (openingAnimation) {
+                AppOpeningAnimation.DEFAULT,
+                AppOpeningAnimation.SYSTEM_DEFAULT,
+                -> 0
 
-            else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
+                else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
+            }
         }
         val options = if (customAnimationRes != 0) {
             LawnchairQuickstepCompat.activityOptionsCompat.makeCustomAnimation(
@@ -464,6 +473,14 @@ class LawnchairLauncher : QuickstepLauncher() {
         } else {
             when (openingAnimation) {
                 AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+                AppOpeningAnimation.SCALE_UP -> ActivityOptions.makeScaleUpAnimation(
+                    v,
+                    left,
+                    top,
+                    width,
+                    height,
+                )
+
                 else -> ActivityOptions.makeClipRevealAnimation(v, left, top, width, height)
             }
         }

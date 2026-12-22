@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.icons
 
 import android.annotation.SuppressLint
@@ -24,6 +40,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.util.ArrayMap
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import app.lawnchair.data.iconoverride.IconOverrideRepository
 import app.lawnchair.preferences.PreferenceManager
@@ -310,7 +327,14 @@ class LawnchairIconProvider @JvmOverloads constructor(
             filter.addAction(ACTION_TIME_TICK)
             filter.addAction(ACTION_TIME_CHANGED)
             filter.addAction(ACTION_DATE_CHANGED)
-            context.registerReceiver(this, filter, null, handler)
+            ContextCompat.registerReceiver(
+                context,
+                this,
+                filter,
+                null,
+                handler,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
 
         override fun onReceive(context: Context, intent: Intent) {
@@ -354,7 +378,14 @@ class LawnchairIconProvider @JvmOverloads constructor(
             filter.addAction(ACTION_PACKAGE_REMOVED)
             filter.addDataScheme("package")
             filter.addDataSchemeSpecificPart(themeMapName, 0)
-            context.registerReceiver(this, filter, null, handler)
+            ContextCompat.registerReceiver(
+                context,
+                this,
+                filter,
+                null,
+                handler,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
 
         override fun onReceive(context: Context, intent: Intent) {

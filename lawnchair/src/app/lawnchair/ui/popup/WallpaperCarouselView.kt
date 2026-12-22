@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.ui.popup
 
 import android.animation.ValueAnimator
@@ -29,6 +45,8 @@ import com.android.launcher3.views.ActivityContext
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,11 +64,25 @@ class WallpaperCarouselView @JvmOverloads constructor(
         setBackgroundWithRadius(Themes.getColorAccent(context), 100F)
     }
     private val loadingView = ProgressBar(context).apply { isIndeterminate = true }
+    private var viewScope: CoroutineScope? = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
         orientation = HORIZONTAL
         addView(loadingView)
         observeWallpapers()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (viewScope == null) {
+            viewScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        viewScope?.cancel()
+        viewScope = null
     }
 
     private fun observeWallpapers() {
@@ -81,6 +113,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun calculateItemWidth(totalWidth: Int, itemCount: Int, firstItemWidth: Double): Double {
+        if (itemCount <= 1) return firstItemWidth
         val remainingWidth = totalWidth - firstItemWidth
         val marginBetweenItems = totalWidth * 0.03
         return (remainingWidth - (marginBetweenItems * (itemCount - 1))) / (itemCount - 1)
@@ -113,9 +146,11 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun loadWallpaperImage(wallpaper: Wallpaper, cardView: CardView, isCurrent: Boolean) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val bitmap = File(wallpaper.imagePath).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-            withContext(Dispatchers.Main) { addImageView(cardView, bitmap, isCurrent) }
+        viewScope?.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                File(wallpaper.imagePath).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            }
+            addImageView(cardView, bitmap, isCurrent)
         }
     }
 
@@ -135,28 +170,28 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun setWallpaper(wallpaper: Wallpaper) {
-        val currentCardView = getChildAt(currentItemIndex) as CardView
+        val currentCardView = getChildAt(currentItemIndex) as? CardView ?: return
         val spinner = createLoadingSpinner()
 
         currentCardView.removeView(iconFrame)
         currentCardView.addView(spinner)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        viewScope?.launch {
             try {
-                WallpaperManager.getInstance(context).setBitmap(
-                    BitmapFactory.decodeFile(wallpaper.imagePath),
-                    null,
-                    true,
-                    WallpaperManager.FLAG_SYSTEM,
-                )
+                withContext(Dispatchers.IO) {
+                    WallpaperManager.getInstance(context).setBitmap(
+                        BitmapFactory.decodeFile(wallpaper.imagePath),
+                        null,
+                        true,
+                        WallpaperManager.FLAG_SYSTEM,
+                    )
+                }
                 viewModel.updateWallpaperRank(wallpaper)
             } catch (e: Exception) {
                 Log.e("WallpaperCarouselView", "Failed to set wallpaper: ${e.message}")
             } finally {
-                withContext(Dispatchers.Main) {
-                    currentCardView.removeView(spinner)
-                    addIconFrameToCenter(currentCardView)
-                }
+                currentCardView.removeView(spinner)
+                addIconFrameToCenter(currentCardView)
             }
         }
     }
@@ -168,7 +203,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
         }
     }
 
-    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as CardView) {
+    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as? CardView) {
         (iconFrame.parent as? ViewGroup)?.removeView(iconFrame)
         cardView?.addView(
             iconFrame,

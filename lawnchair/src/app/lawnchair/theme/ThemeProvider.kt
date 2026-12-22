@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.theme
 
 import android.content.BroadcastReceiver
@@ -7,6 +23,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.PatternMatcher
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.AndroidColor
@@ -28,6 +45,7 @@ import dev.kdrag0n.colorkt.rgb.Srgb
 import dev.kdrag0n.monet.theme.ColorScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 
 class ThemeProvider(private val context: Context) : SafeCloseable {
     private val preferenceManager2 = PreferenceManager2.getInstance(context)
@@ -66,7 +84,8 @@ class ThemeProvider(private val context: Context) : SafeCloseable {
         val packageFilter = IntentFilter("android.intent.action.OVERLAY_CHANGED")
         packageFilter.addDataScheme("package")
         packageFilter.addDataSchemeSpecificPart("android", PatternMatcher.PATTERN_LITERAL)
-        context.registerReceiver(
+        ContextCompat.registerReceiver(
+            context,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     colorSchemeMap[Pair(0, Style.TONAL_SPOT)] = SystemColorScheme(context)
@@ -78,6 +97,7 @@ class ThemeProvider(private val context: Context) : SafeCloseable {
             packageFilter,
             null,
             Handler(Looper.getMainLooper()),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 
@@ -126,7 +146,7 @@ class ThemeProvider(private val context: Context) : SafeCloseable {
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        coroutineScope.cancel()
     }
 
     companion object {

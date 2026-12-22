@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.icons
 
 import android.annotation.SuppressLint
@@ -8,6 +24,7 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.Drawable
+import android.util.Log
 import android.util.Xml
 import com.android.launcher3.R
 import java.io.IOException
@@ -18,6 +35,8 @@ import kotlinx.coroutines.flow.flowOn
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
+
+private const val TAG = "CustomIconPack"
 
 class CustomIconPack(context: Context, packPackageName: String) : IconPack(context, packPackageName) {
 
@@ -119,13 +138,13 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                 }
             }
         } catch (e: PackageManager.NameNotFoundException) {
-            e.printStackTrace()
+            Log.w(TAG, "Unable to load icon pack resources for $packPackageName", e)
         } catch (e: XmlPullParserException) {
-            e.printStackTrace()
+            Log.w(TAG, "Unable to parse icon pack metadata for $packPackageName", e)
         } catch (e: IOException) {
-            e.printStackTrace()
+            Log.w(TAG, "Unable to read icon pack metadata for $packPackageName", e)
         } catch (e: IllegalStateException) {
-            e.printStackTrace()
+            Log.w(TAG, "Invalid icon pack metadata for $packPackageName", e)
         }
     }
 

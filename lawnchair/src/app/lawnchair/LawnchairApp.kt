@@ -78,8 +78,8 @@ class LawnchairApp : Application() {
                 "$currentBlacklist,clock"
             }
             Settings.Secure.putString(contentResolver, "icon_blacklist", newBlacklist)
-        } catch (_: Exception) {
-            // ignore
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to hide clock in status bar", e)
         }
     }
 
@@ -89,7 +89,8 @@ class LawnchairApp : Application() {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist") ?: ""
             val newBlacklist = currentBlacklist.split(",").filter { it != "clock" }.joinToString(",")
             Settings.Secure.putString(contentResolver, "icon_blacklist", newBlacklist)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to restore clock in status bar", e)
         }
     }
 

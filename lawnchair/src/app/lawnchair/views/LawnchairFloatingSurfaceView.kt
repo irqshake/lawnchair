@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.views
 
 import android.animation.Animator
@@ -94,10 +110,9 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     private fun removeViewFromParent() {
-        if (mIconBitmap != null) {
-            mIconBitmap!!.recycle()
-            mIconBitmap = null
-        }
+        // Drop the reference and let the garbage collector reclaim the bitmap once it is no
+        // longer in use by the surface; recycling it here risks crashes on the render thread.
+        mIconBitmap = null
         mLauncher.dragLayer.removeViewInLayout(this)
     }
 
@@ -155,8 +170,10 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         endListener = Runnable {
             viewsToAnimate.forEach(
                 Consumer { view: View? ->
-                    LauncherAnimUtils.SCALE_PROPERTY.set(view, 1f)
-                    view!!.setLayerType(LAYER_TYPE_NONE, null)
+                    if (view != null) {
+                        LauncherAnimUtils.SCALE_PROPERTY.set(view, 1f)
+                        view.setLayerType(LAYER_TYPE_NONE, null)
+                    }
                 },
             )
             mLauncher.resumeExpensiveViewUpdates()
@@ -238,10 +255,11 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     fun getIcon(): View? {
+        val contract = mContract ?: return null
         return mLauncher.getFirstMatchForAppClose(
             null, /* StableViewInfo */
-            mContract!!.componentName.packageName,
-            mContract!!.user,
+            contract.componentName.packageName,
+            contract.user,
             false, /* supportsAllAppsState */
         )
     }
@@ -274,8 +292,11 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
             sendIconInfo()
 
             if (mIcon != null && iconChanged && !mIconBounds.isEmpty) {
-                if (mIconBitmap == null || mIconBitmap!!.getWidth() != mIconBounds.width() || mIconBitmap!!.getHeight() != mIconBounds.height()) {
-                    if (mIconBitmap != null) mIconBitmap!!.recycle()
+                val currentBitmap = mIconBitmap
+                if (currentBitmap == null ||
+                    currentBitmap.width != mIconBounds.width() ||
+                    currentBitmap.height != mIconBounds.height()
+                ) {
                     mIconBitmap = createBitmap(
                         mIconBounds.width(),
                         mIconBounds.height(),
@@ -309,12 +330,14 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     private fun drawIconOnBitmap() {
-        if (mIcon != null && !mIconBounds.isEmpty) {
+        val icon = mIcon ?: return
+        val bitmap = mIconBitmap ?: return
+        if (!mIconBounds.isEmpty) {
             setCurrentIconVisible(true)
             try {
-                val c = Canvas(mIconBitmap!!)
+                val c = Canvas(bitmap)
                 c.translate(-mIconBounds.left.toFloat(), -mIconBounds.top.toFloat())
-                mIcon!!.draw(c)
+                icon.draw(c)
             } catch (t: Throwable) {
                 Log.e(this.javaClass.name, "drawIconOnBitmap: ", t)
             }
@@ -342,8 +365,9 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     private fun sendIconInfo() {
-        if (mContract != null && Utilities.ATLEAST_Q) {
-            mContract!!.sendEndPosition(mIconPosition, mLauncher, mSurfaceView.surfaceControl)
+        val contract = mContract ?: return
+        if (Utilities.ATLEAST_Q) {
+            contract.sendEndPosition(mIconPosition, mLauncher, mSurfaceView.surfaceControl)
         }
     }
 
@@ -372,11 +396,12 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         if (!surfaceHolder.surface.isValid || mIconBitmap == null) return
 
         synchronized(this) {
+            val bitmap = mIconBitmap ?: return
             val c = surfaceHolder.lockHardwareCanvas()
             if (c != null) {
                 try {
                     c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                    c.drawBitmap(mIconBitmap!!, 0f, 0f, null)
+                    c.drawBitmap(bitmap, 0f, 0f, null)
                 } finally {
                     surfaceHolder.unlockCanvasAndPost(c)
                 }
@@ -411,7 +436,7 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
             anim.playTogether(launcherContentAnimator.first, view.getBackgroundAnimator())
             anim.addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    launcherContentAnimator.second!!.run()
+                    launcherContentAnimator.second?.run()
                 }
             })
 

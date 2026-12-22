@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package app.lawnchair.smartspace
 
 import android.content.Context
@@ -34,7 +50,7 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
     }
 
     override fun destroyItem(container: ViewGroup, position: Int, obj: Any) {
-        val viewHolder = obj as ViewHolder
+        val viewHolder = obj as? ViewHolder ?: return
         container.removeView(viewHolder.card)
         if (holders[position] == viewHolder) {
             holders.remove(position)
@@ -44,7 +60,7 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
     fun getCardAtPosition(position: Int) = holders[position]?.card
 
     override fun getItemPosition(obj: Any): Int {
-        val viewHolder = obj as ViewHolder
+        val viewHolder = obj as? ViewHolder ?: return POSITION_NONE
         val target = getTargetAtPosition(viewHolder.position)
         if (viewHolder.target === target) {
             return POSITION_UNCHANGED
@@ -77,7 +93,7 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
     override fun getCount() = smartspaceTargets.size
 
     override fun isViewFromObject(view: View, obj: Any): Boolean {
-        return view === (obj as ViewHolder).card
+        return view === (obj as? ViewHolder)?.card
     }
 
     private fun createBaseCard(

@@ -1,8 +1,23 @@
-﻿package app.lawnchair.data.wallpaper.service
+﻿/*
+ * Copyright 2026, Lawnchair
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package app.lawnchair.data.wallpaper.service
 
 import android.app.WallpaperManager
 import android.content.Context
-import android.graphics.drawable.BitmapDrawable
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.data.AppDatabase
@@ -13,22 +28,55 @@ import com.android.launcher3.util.SafeCloseable
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class WallpaperService(val context: Context) : SafeCloseable {
 
     val dao = AppDatabase.Companion.INSTANCE.get(context).wallpaperDao()
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
+
     suspend fun saveWallpaper(wallpaperManager: WallpaperManager) {
+        mutex.withLock {
+            saveWallpaperLocked(wallpaperManager)
+        }
+    }
+
+    /**
+     * Records the current wallpaper in the background if no wallpaper is stored yet.
+     */
+    fun saveWallpaperIfEmpty(wallpaperManager: WallpaperManager) {
+        scope.launch {
+            mutex.withLock {
+                if (dao.getTopWallpapers().isEmpty()) {
+                    saveWallpaperLocked(wallpaperManager)
+                }
+            }
+        }
+    }
+
+    private suspend fun saveWallpaperLocked(wallpaperManager: WallpaperManager) {
         try {
-            val wallpaperDrawable = wallpaperManager.drawable
-            val currentBitmap = (wallpaperDrawable as BitmapDrawable).toBitmap()
+            val byteArray = withContext(Dispatchers.IO) {
+                val wallpaperDrawable = wallpaperManager.drawable ?: return@withContext null
+                bitmapToByteArray(wallpaperDrawable.toBitmap())
+            } ?: return
 
-            val byteArray = bitmapToByteArray(currentBitmap)
-
-            saveWallpaper(byteArray)
+            saveWallpaperBytes(byteArray)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("WallpaperChange", "Error detecting wallpaper change: ${e.message}")
+            Log.e("WallpaperChange", "Error detecting wallpaper change: ${e.message}", e)
         }
     }
 
@@ -38,7 +86,7 @@ class WallpaperService(val context: Context) : SafeCloseable {
             .joinToString("") { "%02x".format(it) }
     }
 
-    private suspend fun saveWallpaper(imageData: ByteArray) {
+    private suspend fun saveWallpaperBytes(imageData: ByteArray) {
         val timestamp = System.currentTimeMillis()
 
         val checksum = calculateChecksum(imageData)
@@ -49,72 +97,60 @@ class WallpaperService(val context: Context) : SafeCloseable {
             Log.d("WallpaperService", "Wallpaper already exists with checksum: $checksum")
             return
         }
-        val imagePath = saveImageToAppStorage(imageData)
-        if (existingWallpapers.size < 4) {
-            val wallpaper = Wallpaper(
-                imagePath = imagePath,
-                rank = existingWallpapers.size,
-                timestamp = timestamp,
-                checksum = checksum,
-            )
-            dao.insert(wallpaper)
-        } else {
-            val lowestRankedWallpaper = existingWallpapers.minByOrNull { it.timestamp }
 
-            if (lowestRankedWallpaper != null) {
-                dao.deleteWallpaper(lowestRankedWallpaper.id)
-                deleteWallpaperFile(lowestRankedWallpaper.imagePath)
-            }
-
-            for (wallpaper in existingWallpapers) {
-                if (wallpaper.rank >= (lowestRankedWallpaper?.rank ?: 0)) {
-                    dao.updateRank(wallpaper.rank)
-                }
-            }
-
-            val wallpaper = Wallpaper(
-                imagePath = imagePath,
-                rank = 0,
-                timestamp = timestamp,
-                checksum = checksum,
-            )
-            dao.insert(wallpaper)
+        if (existingWallpapers.size >= MAX_WALLPAPERS) {
+            val oldestWallpaper = existingWallpapers.last()
+            dao.deleteWallpaper(oldestWallpaper.id)
+            deleteWallpaperFile(oldestWallpaper.imagePath)
         }
+
+        val imagePath = saveImageToAppStorage(imageData, checksum)
+        val wallpaper = Wallpaper(
+            imagePath = imagePath,
+            rank = 0,
+            timestamp = timestamp,
+            checksum = checksum,
+        )
+        dao.insert(wallpaper)
+        updateRanks()
     }
 
     suspend fun updateWallpaperRank(selectedWallpaper: Wallpaper) {
-        val topWallpapers = dao.getTopWallpapers()
-        val currentTime = System.currentTimeMillis()
+        mutex.withLock {
+            val currentTime = System.currentTimeMillis()
 
-        dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
+            dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
+            updateRanks()
+        }
+    }
 
-        for (wallpaper in topWallpapers) {
-            if (wallpaper.id != selectedWallpaper.id) {
-                dao.updateRank(wallpaper.rank)
+    private suspend fun updateRanks() {
+        // Keep the stored ranks consistent with the display order (newest first).
+        dao.getTopWallpapers().forEachIndexed { index, wallpaper ->
+            if (wallpaper.rank != index) {
+                dao.setRank(wallpaper.id, index)
             }
         }
     }
 
     fun getTopWallpapers(): List<Wallpaper> = runBlocking {
-        val wallpapers = dao.getTopWallpapers()
-        wallpapers.ifEmpty { emptyList() }
+        dao.getTopWallpapers()
     }
 
     private fun deleteWallpaperFile(imagePath: String) {
         val file = File(imagePath)
-        if (file.exists()) {
-            file.delete()
+        if (file.exists() && !file.delete()) {
+            Log.w("WallpaperService", "Failed to delete wallpaper file: $imagePath")
         }
     }
 
-    private fun saveImageToAppStorage(imageData: ByteArray): String {
+    private fun saveImageToAppStorage(imageData: ByteArray, checksum: String): String {
         val storageDir = File(context.filesDir, "wallpapers")
         if (!storageDir.exists()) {
             storageDir.mkdirs()
         }
 
-        val imageHash = imageData.hashCode().toString()
-        val imageFile = File(storageDir, "wallpaper_$imageHash.jpg")
+        val imageFile = File(storageDir, "wallpaper_$checksum.png")
 
         if (!imageFile.exists()) {
             FileOutputStream(imageFile).use { fos ->
@@ -126,9 +162,12 @@ class WallpaperService(val context: Context) : SafeCloseable {
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        scope.cancel()
     }
+
     companion object {
+        private const val MAX_WALLPAPERS = 4
+
         @JvmField
         val INSTANCE = MainThreadInitializedObject(::WallpaperService)
     }

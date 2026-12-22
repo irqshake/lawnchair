@@ -59,6 +59,8 @@ import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.LauncherSettings.Animation.DEFAULT_NO_ICON
+import com.android.launcher3.LauncherSettings.Animation.VIEW_BACKGROUND
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -413,14 +415,17 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        if (!LawnchairApp.isRecentsEnabled) {
+            return getActivityLaunchOptionsDefault(v, item)
+        }
         return runCatching {
             super.getActivityLaunchOptions(v, item)
         }.getOrElse {
-            getActivityLaunchOptionsDefault(v)
+            getActivityLaunchOptionsDefault(v, item)
         }
     }
 
-    private fun getActivityLaunchOptionsDefault(v: View?): ActivityOptionsWrapper {
+    private fun getActivityLaunchOptionsDefault(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
         var left = 0
         var top = 0
         var width = v!!.measuredWidth
@@ -437,31 +442,95 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
         val openingAnimation = preferenceManager2.appOpeningAnimation.cached()
-        val options = when (openingAnimation) {
-            AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
-
-            AppOpeningAnimation.SCALE_UP -> ActivityOptions.makeScaleUpAnimation(
-                v,
+        val speedPercent = preferenceManager2.appOpeningAnimationSpeed.cached()
+        val callbacks = RunnableList()
+        val customAnimationRes = when (openingAnimation) {
+            AppOpeningAnimation.DEFAULT,
+            AppOpeningAnimation.SYSTEM_DEFAULT -> 0
+            else -> getFallbackOpeningAnimationRes(openingAnimation, speedPercent)
+        }
+        val options = if (customAnimationRes != 0) {
+            LawnchairQuickstepCompat.activityOptionsCompat.makeCustomAnimation(
+                this,
+                customAnimationRes,
                 0,
-                0,
-                v.measuredWidth,
-                v.measuredHeight,
-            )
-
-            else -> ActivityOptions.makeClipRevealAnimation(
-                v,
-                left,
-                top,
-                width,
-                height,
-            )
-        }.let(Utilities::allowBGLaunch)
+                Executors.MAIN_EXECUTOR.handler,
+                null,
+            ) {
+                callbacks.executeAllAndDestroy()
+            }
+        } else {
+            when (openingAnimation) {
+                AppOpeningAnimation.SYSTEM_DEFAULT -> ActivityOptions.makeBasic()
+                else -> ActivityOptions.makeClipRevealAnimation(v, left, top, width, height)
+            }
+        }
+        Utilities.allowBGLaunch(options)
         if (Utilities.ATLEAST_T) {
-            options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_ICON
+            val useSolidSplash = item != null && (
+                item.animationType == DEFAULT_NO_ICON ||
+                    item.animationType == VIEW_BACKGROUND
+                )
+            options.splashScreenStyle = if (useSolidSplash) {
+                SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR
+            } else {
+                SplashScreen.SPLASH_SCREEN_STYLE_ICON
+            }
         }
         options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
-        val callback = RunnableList()
-        return ActivityOptionsWrapper(options, callback)
+        return ActivityOptionsWrapper(options, callbacks)
+    }
+
+    private fun getFallbackOpeningAnimationRes(style: AppOpeningAnimation, speedPercent: Int): Int {
+        val speedIndex = when {
+            speedPercent < 80 -> 0
+            speedPercent <= 125 -> 1
+            else -> 2
+        }
+        val animations = when (style) {
+            AppOpeningAnimation.FAST -> intArrayOf(
+                R.anim.open_fast_quick,
+                R.anim.open_fast_normal,
+                R.anim.open_fast_slow,
+            )
+            AppOpeningAnimation.FADE -> intArrayOf(
+                R.anim.open_fade_quick,
+                R.anim.open_fade_normal,
+                R.anim.open_fade_slow,
+            )
+            AppOpeningAnimation.SCALE_UP -> intArrayOf(
+                R.anim.open_scale_up_quick,
+                R.anim.open_scale_up_normal,
+                R.anim.open_scale_up_slow,
+            )
+            AppOpeningAnimation.SILKY -> intArrayOf(
+                R.anim.open_silky_quick,
+                R.anim.open_silky_normal,
+                R.anim.open_silky_slow,
+            )
+            AppOpeningAnimation.FLUID -> intArrayOf(
+                R.anim.open_fluid_quick,
+                R.anim.open_fluid_normal,
+                R.anim.open_fluid_slow,
+            )
+            AppOpeningAnimation.BLOOM -> intArrayOf(
+                R.anim.open_bloom_quick,
+                R.anim.open_bloom_normal,
+                R.anim.open_bloom_slow,
+            )
+            AppOpeningAnimation.RISE -> intArrayOf(
+                R.anim.open_rise_quick,
+                R.anim.open_rise_normal,
+                R.anim.open_rise_slow,
+            )
+            AppOpeningAnimation.POP -> intArrayOf(
+                R.anim.open_pop_quick,
+                R.anim.open_pop_normal,
+                R.anim.open_pop_slow,
+            )
+            else -> return 0
+        }
+        return animations[speedIndex]
     }
 
     override fun onResume() {

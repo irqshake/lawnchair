@@ -400,10 +400,20 @@ constructor(
             applyTranslationX()
         }
 
+    // Recents style transforms. Folded into the existing scale, translation and alpha properties
+    // so page animations and dismissal transforms compose with the selected style.
+    private var recentsStyleScale = 1f
+    private var recentsStyleTranslationX = 0f
+    private var recentsStyleTranslationY = 0f
+    private var recentsStyleRotationX = 0f
+    private var recentsStyleRotationY = 0f
+    private var recentsStyleRotationZ = 0f
+    private var recentsStyleAlpha = 1f
+
     protected var stableAlpha = 1f
         set(value) {
             field = value
-            alpha = stableAlpha
+            alpha = stableAlpha * recentsStyleAlpha
         }
 
     protected var shouldShowScreenshot = false
@@ -1435,8 +1445,60 @@ constructor(
 
     fun getSizeAdjustment(fullscreenEnabled: Boolean) = if (fullscreenEnabled) nonGridScale else 1f
 
+    fun applyRecentsStyleTransform(
+        scale: Float,
+        translationPrimary: Float,
+        translationSecondary: Float,
+        rotationX: Float,
+        rotationY: Float,
+        rotationZ: Float,
+        alpha: Float,
+    ) {
+        recentsStyleScale = scale
+        recentsStyleTranslationX =
+            pagedOrientationHandler.getPrimaryValue(translationPrimary, translationSecondary)
+        recentsStyleTranslationY =
+            pagedOrientationHandler.getSecondaryValue(translationPrimary, translationSecondary)
+        recentsStyleRotationX = rotationX
+        recentsStyleRotationY = rotationY
+        recentsStyleRotationZ = rotationZ
+        recentsStyleAlpha = Utilities.boundToRange(alpha, 0f, 1f)
+        applyRecentsStyleTransform()
+    }
+
+    fun resetRecentsStyleTransform() {
+        if (recentsStyleScale == 1f &&
+            recentsStyleTranslationX == 0f &&
+            recentsStyleTranslationY == 0f &&
+            recentsStyleRotationX == 0f &&
+            recentsStyleRotationY == 0f &&
+            recentsStyleRotationZ == 0f &&
+            recentsStyleAlpha == 1f
+        ) {
+            return
+        }
+        recentsStyleScale = 1f
+        recentsStyleTranslationX = 0f
+        recentsStyleTranslationY = 0f
+        recentsStyleRotationX = 0f
+        recentsStyleRotationY = 0f
+        recentsStyleRotationZ = 0f
+        recentsStyleAlpha = 1f
+        applyRecentsStyleTransform()
+    }
+
+    private fun applyRecentsStyleTransform() {
+        rotationX = recentsStyleRotationX
+        rotationY = recentsStyleRotationY
+        rotation = recentsStyleRotationZ
+        alpha = stableAlpha * recentsStyleAlpha
+        applyScale()
+        applyTranslationX()
+        applyTranslationY()
+    }
+
     private fun applyScale() {
-        val scale = persistentScale * dismissScale
+        val scale = persistentScale * dismissScale * recentsStyleScale
         scaleX = scale
         scaleY = scale
         if (enableRefactorTaskThumbnail()) {
@@ -1461,7 +1523,8 @@ constructor(
                 taskResistanceTranslationX +
                 splitSelectTranslationX +
                 gridEndTranslationX +
-                persistentTranslationX
+                persistentTranslationX +
+                recentsStyleTranslationX
     }
 
     private fun applyTranslationY() {
@@ -1470,7 +1533,8 @@ constructor(
                 taskOffsetTranslationY +
                 taskResistanceTranslationY +
                 splitSelectTranslationY +
-                persistentTranslationY
+                persistentTranslationY +
+                recentsStyleTranslationY
     }
 
     private fun onGridProgressChanged() {
@@ -1534,6 +1598,13 @@ constructor(
     open fun resetViewTransforms() {
         // fullscreenTranslation and accumulatedTranslation should not be reset, as
         // resetViewTransforms is called during QuickSwitch scrolling.
+        recentsStyleScale = 1f
+        recentsStyleTranslationX = 0f
+        recentsStyleTranslationY = 0f
+        recentsStyleRotationX = 0f
+        recentsStyleRotationY = 0f
+        recentsStyleRotationZ = 0f
+        recentsStyleAlpha = 1f
         dismissTranslationX = 0f
         taskOffsetTranslationX = 0f
         taskResistanceTranslationX = 0f
@@ -1547,6 +1618,9 @@ constructor(
         }
         dismissScale = 1f
         translationZ = 0f
+        rotationX = 0f
+        rotationY = 0f
+        rotation = 0f
         alpha = stableAlpha
         setIconScaleAndDim(1f)
         setColorTint(0f, 0)

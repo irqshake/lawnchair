@@ -281,6 +281,20 @@
     <string name="app_opening_animation_system_default_desc">Uses the system default activity transition</string>
     <string name="app_opening_animation_platform_note">Animation speed and custom styles require Lawnchair to be the recents provider. Default, Scale up and System default remain available.</string>
 
+    <!--Recents style-->
+    <string name="recents_style">Recents style</string>
+    <string name="recents_style_default">Default</string>
+    <string name="recents_style_default_desc">Standard horizontally paged overview</string>
+    <string name="recents_style_stacked">Stacked panels</string>
+    <string name="recents_style_stacked_desc">Cards gather into a layered panel stack behind the active app</string>
+    <string name="recents_style_orbit">Orbit</string>
+    <string name="recents_style_orbit_desc">Cards curve and rotate around the phone\'s side axis as you scroll</string>
+    <string name="recents_style_fanned_deck">Fanned deck</string>
+    <string name="recents_style_fanned_deck_desc">Cards tilt and spread like a hand of cards</string>
+    <string name="recents_style_spotlight">Spotlight</string>
+    <string name="recents_style_spotlight_desc">Background cards shrink and dim so the active app stands out</string>
+    <string name="recents_style_platform_note">Recents styles require Lawnchair to be the recents provider.</string>
+
     <!--
 
     Notifications

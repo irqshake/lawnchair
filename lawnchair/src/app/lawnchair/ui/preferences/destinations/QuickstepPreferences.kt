@@ -11,12 +11,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.LawnchairApp
+import app.lawnchair.RecentsStyle
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.components.QuickActionsPreferences
 import app.lawnchair.ui.preferences.components.RecentsQuickAction
+import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
@@ -74,6 +77,29 @@ fun QuickstepPreferences(
     ) {
         if (!LawnchairApp.isRecentsEnabled) QuickSwitchIgnoredWarning()
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
+            val recentsEnabled = LawnchairApp.isRecentsEnabled
+            val recentsStyleAdapter = prefs2.recentsStyle.getAdapter()
+            val selectedRecentsStyle = recentsStyleAdapter.state.value
+            val recentsStyleDescription = stringResource(id = selectedRecentsStyle.descriptionRes)
+            val recentsStylePlatformNote = stringResource(id = R.string.recents_style_platform_note)
+            ListPreference(
+                adapter = recentsStyleAdapter,
+                entries = remember(recentsEnabled) {
+                    RecentsStyle.entries.map { style ->
+                        ListPreferenceEntry(
+                            value = style,
+                            enabled = recentsEnabled || style == RecentsStyle.DEFAULT,
+                            label = { stringResource(id = style.labelRes) },
+                        )
+                    }
+                },
+                label = stringResource(id = R.string.recents_style),
+                description = if (recentsEnabled) {
+                    recentsStyleDescription
+                } else {
+                    "$recentsStyleDescription\n$recentsStylePlatformNote"
+                },
+            )
             SwitchPreference(
                 adapter = prefs.recentsTranslucentBackground.getAdapter(),
                 label = stringResource(id = R.string.translucent_background),

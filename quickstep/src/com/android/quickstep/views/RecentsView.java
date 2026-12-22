@@ -226,6 +226,10 @@ import com.android.wm.shell.common.desktopmode.DesktopModeTransitionSource;
 import com.android.wm.shell.common.pip.IPipAnimationListener;
 import com.android.wm.shell.shared.DesktopModeStatus;
 
+import app.lawnchair.RecentsStyle;
+import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.util.PreferenceCache;
+
 import kotlin.Unit;
 
 import java.util.ArrayList;
@@ -759,6 +763,10 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     private ObjectAnimator mActionsViewAlphaAnimator;
     private float mActionsViewAlphaAnimatorFinalValue;
 
+    private int[] mRecentsStyleDrawingOrder = new int[0];
+    private float[] mRecentsStyleDrawingOffsets = new float[0];
+    private boolean mRecentsStyleDrawingOrderEnabled;
+
     @Nullable
     private DesktopRecentsTransitionController mDesktopRecentsTransitionController;
 
@@ -1193,7 +1201,11 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     @Override
     public void onViewAdded(View child) {
         super.onViewAdded(child);
-        child.setAlpha(mContentAlpha);
+        if (child instanceof TaskView) {
+            ((TaskView) child).setStableAlpha(mContentAlpha);
+        } else {
+            child.setAlpha(mContentAlpha);
+        }
         // RecentsView is set to RTL in the constructor when system is using LTR. Here we set the
         // child direction back to match system settings.
         child.setLayoutDirection(mIsRtl ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
@@ -2322,6 +2334,152 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
 
         // Clear all button alpha was set by the previous line.
         mActionsView.getIndexScrollAlpha().updateValue(1 - mClearAllButton.getScrollAlpha());
+        updateRecentsStyleTransforms(scroll);
+    }
+
+    private void updateRecentsStyleTransforms(int scroll) {
+        RecentsStyle style = PreferenceCache.get(
+                PreferenceManager2.getInstance(getContext()).getRecentsStyle());
+        boolean styleSupported = style != RecentsStyle.DEFAULT
+                && !showAsGrid()
+                && !mContainer.getDeviceProfile().isTablet
+                && isPageScrollsInitialized()
+                && getTaskViewCount() > 0;
+        if (!styleSupported) {
+            for (int i = 0; i < getTaskViewCount(); i++) {
+                requireTaskViewAt(i).resetRecentsStyleTransform();
+            }
+            updateRecentsStyleDrawingOrder(false, scroll, 0f);
+            return;
+        }
+
+        TaskView firstTaskView = requireTaskViewAt(0);
+        float stride = getPagedOrientationHandler().getPrimarySize(firstTaskView)
+                + getPageSpacing();
+        if (stride <= 0f) {
+            for (int i = 0; i < getTaskViewCount(); i++) {
+                requireTaskViewAt(i).resetRecentsStyleTransform();
+            }
+            updateRecentsStyleDrawingOrder(false, scroll, 0f);
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < getTaskViewCount(); i++) {
+            TaskView taskView = requireTaskViewAt(i);
+            int childIndex = indexOfChild(taskView);
+            float pages = (getScrollForPage(childIndex) - scroll) / stride;
+            applyRecentsStyleTransform(taskView, style, pages, stride, density);
+        }
+        updateRecentsStyleDrawingOrder(true, scroll, stride);
+    }
+
+    private void applyRecentsStyleTransform(TaskView taskView, RecentsStyle style, float pages,
+            float stride, float density) {
+        float absPages = Math.abs(pages);
+        float scale = 1f;
+        float translationPrimary = 0f;
+        float translationSecondary = 0f;
+        float rotationX = 0f;
+        float rotationY = 0f;
+        float rotationZ = 0f;
+        float alpha = 1f;
+        switch (style) {
+            case STACKED: {
+                float depth = Math.min(absPages, 3f);
+                translationPrimary = -pages * stride * 0.90f;
+                translationSecondary = depth * 22f * density;
+                scale = 1f - 0.06f * depth;
+                alpha = Utilities.boundToRange(
+                        1f - 0.06f * Math.max(0f, absPages - 1f), 0.85f, 1f);
+                break;
+            }
+            case ORBIT: {
+                float anglePages = Utilities.boundToRange(pages, -1.6f, 1.6f);
+                float angle = -anglePages * 48f;
+                RecentsPagedOrientationHandler orientationHandler = getPagedOrientationHandler();
+                rotationX = orientationHandler.getSecondaryValue(angle, 0f);
+                rotationY = orientationHandler.getPrimaryValue(angle, 0f);
+                translationPrimary = -pages * stride * 0.14f;
+                scale = 1f - 0.12f * Math.min(absPages, 2f);
+                alpha = Utilities.boundToRange(
+                        1f - 0.18f * Math.max(0f, absPages - 1f), 0.72f, 1f);
+                break;
+            }
+            case FANNED_DECK: {
+                float fan = Utilities.boundToRange(pages, -2f, 2f);
+                rotationZ = fan * 9f;
+                translationPrimary = -pages * stride * 0.14f;
+                float depth = Math.min(absPages, 2f);
+                translationSecondary = -depth * depth * 10f * density;
+                scale = 1f - 0.035f * depth;
+                alpha = Utilities.boundToRange(
+                        1f - 0.12f * Math.max(0f, absPages - 1f), 0.8f, 1f);
+                break;
+            }
+            case SPOTLIGHT: {
+                float focus = Utilities.boundToRange(absPages, 0f, 1f);
+                scale = Utilities.mapRange(focus, 1f, 0.78f);
+                alpha = Utilities.mapRange(focus, 1f, 0.35f);
+                translationPrimary = -pages * stride * 0.28f;
+                translationSecondary = Math.min(absPages, 2f) * 10f * density;
+                break;
+            }
+            default:
+                break;
+        }
+        taskView.applyRecentsStyleTransform(scale, translationPrimary, translationSecondary,
+                rotationX, rotationY, rotationZ, alpha);
+    }
+
+    private void updateRecentsStyleDrawingOrder(boolean enabled, int scroll, float stride) {
+        int childCount = getChildCount();
+        if (!enabled || childCount == 0 || stride <= 0f) {
+            if (mRecentsStyleDrawingOrderEnabled) {
+                mRecentsStyleDrawingOrderEnabled = false;
+                setChildrenDrawingOrderEnabled(false);
+            }
+            return;
+        }
+        if (!mRecentsStyleDrawingOrderEnabled) {
+            mRecentsStyleDrawingOrderEnabled = true;
+            setChildrenDrawingOrderEnabled(true);
+        }
+        if (mRecentsStyleDrawingOrder.length != childCount) {
+            mRecentsStyleDrawingOrder = new int[childCount];
+            mRecentsStyleDrawingOffsets = new float[childCount];
+        }
+        int taskCount = 0;
+        for (int i = 0; i < childCount; i++) {
+            if (!(getChildAt(i) instanceof TaskView)) {
+                continue;
+            }
+            float absPages = Math.abs((getScrollForPage(i) - scroll) / stride);
+            int position = taskCount;
+            while (position > 0 && mRecentsStyleDrawingOffsets[position - 1] < absPages) {
+                mRecentsStyleDrawingOffsets[position] =
+                        mRecentsStyleDrawingOffsets[position - 1];
+                mRecentsStyleDrawingOrder[position] = mRecentsStyleDrawingOrder[position - 1];
+                position--;
+            }
+            mRecentsStyleDrawingOffsets[position] = absPages;
+            mRecentsStyleDrawingOrder[position] = i;
+            taskCount++;
+        }
+        int orderIndex = taskCount;
+        for (int i = 0; i < childCount; i++) {
+            if (!(getChildAt(i) instanceof TaskView)) {
+                mRecentsStyleDrawingOrder[orderIndex++] = i;
+            }
+        }
+    }
+
+    @Override
+    protected int getChildDrawingOrder(int childCount, int drawingPosition) {
+        if (mRecentsStyleDrawingOrderEnabled
+                && mRecentsStyleDrawingOrder.length == childCount) {
+            return mRecentsStyleDrawingOrder[drawingPosition];
+        }
+        return drawingPosition;
     }
 
     @Override

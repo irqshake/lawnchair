@@ -30,6 +30,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.lawnchair.AppClosingAnimation
 import app.lawnchair.AppOpeningAnimation
+import app.lawnchair.RecentsStyle
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
@@ -505,6 +506,13 @@ class PreferenceManager2 private constructor(private val context: Context) :
     val appOpeningAnimationSpeed = preference(
         key = intPreferencesKey(name = "app_opening_animation_speed"),
         defaultValue = 100,
+    )
+
+    val recentsStyle = preference(
+        key = stringPreferencesKey(name = "recents_style"),
+        defaultValue = RecentsStyle.DEFAULT,
+        parse = { RecentsStyle.fromValue(it) },
+        save = { it.value },
     )
 
     val matchHotseatQsbStyle = preference(

@@ -24,12 +24,12 @@ import android.graphics.Path
 import android.graphics.Region
 import android.graphics.drawable.AdaptiveIconDrawable
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.util.cached
 import com.android.launcher3.Utilities
 import com.android.launcher3.icons.GraphicsUtils
 import com.android.launcher3.icons.IconProvider
 import com.android.launcher3.util.MainThreadInitializedObject
 import com.android.launcher3.util.SafeCloseable
-import com.patrykmichalik.opto.core.firstBlocking
 
 class IconShapeManager(private val context: Context) : SafeCloseable {
 
@@ -96,6 +96,6 @@ class IconShapeManager(private val context: Context) : SafeCloseable {
         fun getSystemIconShape(context: Context) = INSTANCE.get(context).systemIconShape
 
         @JvmStatic
-        fun getWindowTransitionRadius(context: Context) = PreferenceManager2.getInstance(context).iconShape.firstBlocking().windowTransitionRadius
+        fun getWindowTransitionRadius(context: Context) = PreferenceManager2.getInstance(context).iconShape.cached().windowTransitionRadius
     }
 }

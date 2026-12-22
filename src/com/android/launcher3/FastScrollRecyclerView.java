@@ -30,9 +30,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.compat.AccessibilityManagerCompat;
 import com.android.launcher3.views.RecyclerViewFastScroller;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * A base {@link RecyclerView}, which does the following:
@@ -97,7 +97,7 @@ public abstract class FastScrollRecyclerView extends RecyclerView {
      * Saved the scroll position
      */
     public void saveScrollPosition() {
-        savedScrollPosition = PreferenceExtensionsKt.firstBlocking(pref2.getRememberPosition())
+        savedScrollPosition = PreferenceCache.get(pref2.getRememberPosition())
                 ? computeVerticalScrollOffset()
                 : 0;
     }

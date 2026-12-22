@@ -58,7 +58,6 @@ import com.android.launcher3.util.ContentWriter;
 import com.android.launcher3.util.GridOccupancy;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.IntSparseArrayMap;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.util.UserIconInfo;
 
@@ -67,6 +66,7 @@ import java.security.InvalidParameterException;
 
 import app.lawnchair.LawnchairApp;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * Extension of {@link Cursor} with utility methods for workspace loading.
@@ -590,7 +590,7 @@ public class LoaderCursor extends CursorWrapper {
                     + " into cell (" + containerIndex + "-" + item.screenId + ":"
                     + item.cellX + "," + item.cellX + "," + item.spanX + "," + item.spanY
                     + ") already occupied");
-            return PreferenceExtensionsKt.firstBlocking(preferenceManager2.getAllowWidgetOverlap());
+            return PreferenceCache.get(preferenceManager2.getAllowWidgetOverlap());
         }
     }
 }

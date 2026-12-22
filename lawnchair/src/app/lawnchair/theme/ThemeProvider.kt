@@ -32,12 +32,12 @@ import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.theme.color.MonetColorSchemeCompat
 import app.lawnchair.theme.color.SystemColorScheme
 import app.lawnchair.ui.theme.getSystemAccent
+import app.lawnchair.util.cached
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.MainThreadInitializedObject
 import com.android.launcher3.util.SafeCloseable
 import com.android.systemui.monet.Style
-import com.patrykmichalik.opto.core.firstBlocking
 import com.patrykmichalik.opto.core.onEach
 import dev.kdrag0n.colorkt.Color
 import dev.kdrag0n.colorkt.conversion.ConversionGraph.convert
@@ -52,8 +52,8 @@ class ThemeProvider(private val context: Context) : SafeCloseable {
     private val wallpaperManager = WallpaperManagerCompat.INSTANCE.get(context)
     private val coroutineScope = CoroutineScope(Dispatchers.Default)
 
-    private var accentColor: ColorOption = preferenceManager2.accentColor.firstBlocking()
-    private var colorStyle: ColorStyle = preferenceManager2.colorStyle.firstBlocking()
+    private var accentColor: ColorOption = preferenceManager2.accentColor.cached()
+    private var colorStyle: ColorStyle = preferenceManager2.colorStyle.cached()
 
     private val colorSchemeMap = HashMap<Pair<Int, Style>, ColorScheme>()
     private val listeners = mutableListOf<ColorSchemeChangeListener>()

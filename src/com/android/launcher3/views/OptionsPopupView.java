@@ -56,6 +56,7 @@ import java.util.List;
 
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.ui.popup.LauncherOptionsPopup;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * Popup shown on long pressing an empty space in launcher
@@ -273,7 +274,7 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
     private static boolean toggleHomeScreenLock(View v) {
         Context context = v.getContext();
         PreferenceManager2 preferenceManager2 = PreferenceManager2.getInstance(context);
-        boolean oldValue = PreferenceExtensionsKt.firstBlocking(preferenceManager2.getLockHomeScreen());
+        boolean oldValue = PreferenceCache.get(preferenceManager2.getLockHomeScreen());
         PreferenceExtensionsKt.setBlocking(preferenceManager2.getLockHomeScreen(), !oldValue);
         return true;
     }

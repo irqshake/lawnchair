@@ -87,7 +87,6 @@ import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.ShortcutUtil;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.FloatingIconViewCompanion;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 
 import java.text.NumberFormat;
 import java.util.HashMap;
@@ -99,6 +98,7 @@ import app.lawnchair.gestures.IconGestureListener;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.util.LawnchairUtilsKt;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * TextView that draws a bubble behind the text. We cannot use a
@@ -863,7 +863,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
         return info == null || info.container != LauncherSettings.Favorites.CONTAINER_HOTSEAT
                 && info.container != LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION
-                || PreferenceExtensionsKt.firstBlocking(pref2.getEnableLabelInDock());
+                || PreferenceCache.get(pref2.getEnableLabelInDock());
     }
 
     public void setTextVisibility(boolean visible) {

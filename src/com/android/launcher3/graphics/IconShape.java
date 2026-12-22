@@ -47,7 +47,6 @@ import com.android.launcher3.icons.IconNormalizer;
 import com.android.launcher3.util.MainThreadInitializedObject;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.views.ClipPathView;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -58,6 +57,7 @@ import java.util.List;
 
 import app.lawnchair.icons.CustomAdaptiveIconDrawable;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * Abstract representation of the shape of an icon shape
@@ -220,7 +220,7 @@ public final class IconShape implements SafeCloseable {
 
         public AdaptiveIconShape(Context context) {
             PreferenceManager2 preferenceManager2 = PreferenceManager2.getInstance(context);
-            mIconShape = PreferenceExtensionsKt.firstBlocking(preferenceManager2.getIconShape());
+            mIconShape = PreferenceCache.get(preferenceManager2.getIconShape());
         }
 
         @Override

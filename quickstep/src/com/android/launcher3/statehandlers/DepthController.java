@@ -37,13 +37,13 @@ import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.states.StateAnimationConfig;
 import com.android.quickstep.util.BaseDepthController;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 
 import java.io.PrintWriter;
 import java.util.function.Consumer;
 
 import app.lawnchair.compat.LawnchairQuickstepCompat;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.util.PreferenceCache;
 
 /**
  * Controls blur and wallpaper zoom, for the Launcher surface only.
@@ -67,7 +67,7 @@ public class DepthController extends BaseDepthController implements StateHandler
     public DepthController(Launcher l) {
         super(l);
         var pref = PreferenceManager2.getInstance(l).getWallpaperDepthEffect();
-        mEnableDepth = PreferenceExtensionsKt.firstBlocking(pref);
+        mEnableDepth = PreferenceCache.get(pref);
     }
 
     private void onLauncherDraw() {

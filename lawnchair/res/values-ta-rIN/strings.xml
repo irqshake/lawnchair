@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">பொருந்தாத கணினி ஒருங்கிணைப்பு</string>
     <string name="quickstep_incompatible_description">%1$s -ஆல் வழங்கப்பட்ட முறைமை சைகைகளைக் (Quickstep என அறியப்படும்) கொண்டிருக்கும்படி உங்கள் சாதனம் உள்ளமைக்கப்பட்டுள்ளது, ஆனால் %1$s-இன் இந்தப் பதிப்பு உங்கள் Android பதிப்புடன் இணக்கமாக இல்லை. உங்கள் சாதனத்தைப் பயன்படுத்துவதைத் தொடர, முறைமை சைகை வழங்குநராக %1$s புதுப்பித்தல்களை நிறுவல்நீக்கவும் அல்லது %1$s -ஐ முடக்கவும்.</string>
-    <string name="translucent_background">ஒளிஊடுருவக்கூடிய பின்னணி</string>
-    <string name="translucent_background_alpha">பின்னணி ஒளிபுகாநிலை</string>
     <string name="recents_actions_label">விரைவு செயல்கள்</string>
     <string name="action_share">பகிர்</string>
     <string name="action_lens">வில்லை</string>

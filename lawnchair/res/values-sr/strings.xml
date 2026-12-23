@@ -588,8 +588,6 @@
     <string name="quickswitch_ignored_warning">Ова подешавања ће бити игнорисана јер Lawnchair није подешен као добављач недавних апликација</string>
     <string name="quickstep_incompatible">Некомпатибилна системска интеграција</string>
     <string name="quickstep_incompatible_description">Уређај је подешен да користи системске покрете (познате као Quickstep), које пружа %1$s, али ова верзија %1$s-а није компатибилна са вашом верзијом Android-а. Да бисте наставили да користите уређај, деинсталирајте ажурирања %1$s-а или онемогућите %1$s као добављача системских покрета.</string>
-    <string name="translucent_background">Полупрозирна позадина</string>
-    <string name="translucent_background_alpha">Непрозирност позадине</string>
     <string name="recents_actions_label">Брзе радње</string>
     <string name="action_share">Дели</string>
     <string name="action_lens">Објектив</string>

@@ -591,8 +591,6 @@
     <string name="quickswitch_ignored_warning">سيتم تجاهل هذه الإعدادات لأن Lawnchair لم يتم اختياره كمزود لقائمة التطبيقات الأخيرة</string>
     <string name="quickstep_incompatible">تكامل النظام غير متوافق</string>
     <string name="quickstep_incompatible_description">تم تكوين جهازك ليحتوي على إيماءات النظام (المعروفة باسم Quickstep) المقدمة بواسطة %1$s، ولكن هذا الإصدار من %1$s غير متوافق مع إصدار Android الخاص بك. لمتابعة استخدام جهازك، يرجى إلغاء تثبيت تحديثات %1$s أو تعطيل %1$s كمزود لإيماءات النظام.</string>
-    <string name="translucent_background">خلفية شفافة</string>
-    <string name="translucent_background_alpha">شفافية الخلفية</string>
     <string name="recents_actions_label">الإجراءات السريعة</string>
     <string name="action_share">مشاركة</string>
     <string name="action_lens">عدسة</string>

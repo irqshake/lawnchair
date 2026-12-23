@@ -154,6 +154,24 @@ fun <T, R> rememberTransformAdapter(
 }
 
 @Composable
+fun rememberOpacityAdapter(
+    opacityPref: PrefEntry<Float>,
+    blurPref: PrefEntry<Boolean>,
+): PreferenceAdapter<Float> {
+    val opacityAdapter = opacityPref.getAdapter()
+    return rememberTransformAdapter(
+        adapter = opacityAdapter,
+        transformGet = { it },
+        transformSet = { newValue ->
+            if (blurPref.get()) {
+                blurPref.set(false)
+            }
+            newValue
+        },
+    )
+}
+
+@Composable
 fun <T> MutableState<T>.asPreferenceAdapter(): PreferenceAdapter<T> {
     return remember(this) { MutableStatePreferenceAdapter(this) }
 }

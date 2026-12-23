@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">Nem kompatibilis rendszer-integráció</string>
     <string name="quickstep_incompatible_description">Készüléke úgy van konfigurálva, hogy a(z) %1$s által biztosított rendszermozdulatokat (az úgynevezett Quickstep-et) tartalmazza, de a %1$s-verzió nem kompatibilis az Android-verzióval. A készülék további használatához, kérjük távolítsa el az utolsó %1$s-frissítést vagy állítsa be úgy készülékét hogy nem a(z) %1$s a rendszer mozdulatvezérlője.</string>
-    <string name="translucent_background">Átlátszó háttér</string>
-    <string name="translucent_background_alpha">A háttér átlátszósága</string>
     <string name="recents_actions_label">Gyorsműveletek</string>
     <string name="action_share">Megosztás</string>
     <string name="action_lens">Google Lens</string>

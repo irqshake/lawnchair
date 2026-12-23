@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">این تنظیمات نادیده گرفته می‌شوند زیرا Lawnchair به عنوان ارائه دهنده صفحه اخیراً تنظیم نشده</string>
     <string name="quickstep_incompatible">یکپارچه سازی سیستم ناسازگار</string>
     <string name="quickstep_incompatible_description">دستگاه شما به گونه‌ای پیکربندی شده که ژست‌های حرکتی سیستم (معروف به Quickstep) توسط %1$s ارائه شده سازگار باشد، ولی این نسخه %1$s با اندروید شما سازگار نیست. برای ادامه استفاده از دستگاهتان، لطفاً به‌روزرسانی‌ %1$s را حذف نصب کنید یا %1$s را به‌عنوان ارائه‌دهنده اشاره سیستم غیرفعال کنید.</string>
-    <string name="translucent_background">پس‌زمینه نیمه شفاف</string>
-    <string name="translucent_background_alpha">شفافیت پس‌زمینه</string>
     <string name="recents_actions_label">عملیات‌ سریع</string>
     <string name="action_share">اشتراک گذاری</string>
     <string name="action_lens">لنز</string>

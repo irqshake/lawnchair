@@ -605,8 +605,6 @@
     <string name="quickswitch_ignored_warning">Αυτές οι ρυθμίσεις θα αγνοηθούν, καθώς ο εκκινητής Lawnchair δεν έχει οριστεί ως πάροχος οθόνης Πρόσφατων εφαρμογών</string>
     <string name="quickstep_incompatible">Μη συμβατή ενσωμάτωση συστήματος</string>
     <string name="quickstep_incompatible_description">Η συσκευή σας έχει ρυθμιστεί ώστε να διαθέτει χειρονομίες συστήματος (υπηρεσία γνωστή ως Quickstep) που παρέχονται από το %1$s, αλλά αυτή η έκδοση του %1$s δεν είναι συμβατή με την έκδοση Android που διαθέτετε. Για να συνεχίσετε να χρησιμοποιείτε τη συσκευή σας, απεγκαταστήστε τις ενημερώσεις %1$s ή απενεργοποιήστε το %1$s ως πάροχο χειρονομιών συστήματος.</string>
-    <string name="translucent_background">Ημιδιάφανο φόντο</string>
-    <string name="translucent_background_alpha">Αδιαφάνεια φόντου</string>
     <string name="recents_actions_label">Γρήγορες ενέργειες</string>
     <string name="action_share">Κοινοποίηση</string>
     <string name="action_lens">Φακός</string>

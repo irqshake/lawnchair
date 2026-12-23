@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">Bu ayarlar Lawnchair Son Kullanılanlar sağlayıcısı olmadığı sürece yok sayılacak</string>
     <string name="quickstep_incompatible">Uyumsuz sistem entegrasyonu</string>
     <string name="quickstep_incompatible_description">Cihazınız %1$s tarafından sağlanan sistem hareketlerine (Quickstep olarak bilinir) sahip olacak şekilde yapılandırılmıştır, ancak %1$s\'nin bu sürümü Android sürümünüzle uyumlu değildir. Cihazınızı kullanmaya devam etmek için lütfen %1$s güncellemelerini kaldırın veya sistem hareketi sağlayıcısı olarak %1$s\'ı devre dışı bırakın.</string>
-    <string name="translucent_background">Yarı saydam arka plan</string>
-    <string name="translucent_background_alpha">Arka plan opaklığı</string>
     <string name="recents_actions_label">Hızlı işlemler</string>
     <string name="action_share">Paylaş</string>
     <string name="action_lens">Lens</string>

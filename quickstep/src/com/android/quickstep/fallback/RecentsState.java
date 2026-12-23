@@ -126,11 +126,15 @@ public class RecentsState implements BaseState<RecentsState> {
         return hasFlag(FLAG_LIVE_TILE);
     }
 
+    public boolean hasScrim() {
+        return hasFlag(FLAG_SCRIM);
+    }
+
     /**
      * For this state, what color scrim should be drawn behind overview.
      */
     public int getScrimColor(RecentsActivity activity) {
-        return hasFlag(FLAG_SCRIM) ? ColorTokens.OverviewScrim.resolveColor(activity)
+        return hasScrim() ? ColorTokens.OverviewScrim.resolveColor(activity)
                 : Color.TRANSPARENT;
     }
 

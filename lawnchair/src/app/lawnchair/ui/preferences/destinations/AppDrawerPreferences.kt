@@ -40,10 +40,12 @@ import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences.rememberOpacityAdapter
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.SuggestionsPreference
+import app.lawnchair.ui.preferences.components.WallpaperBlurPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
@@ -92,10 +94,23 @@ fun AppDrawerPreferences(
             ColorPreference(preference = prefs2.appDrawerBackgroundColor)
             SliderPreference(
                 label = stringResource(id = R.string.background_opacity),
-                adapter = prefs.drawerOpacity.getAdapter(),
+                adapter = rememberOpacityAdapter(
+                    opacityPref = prefs.drawerOpacity,
+                    blurPref = prefs.enableAppDrawerBlur,
+                ),
                 step = 0.1f,
                 valueRange = 0F..1F,
                 showAsPercentage = true,
+            )
+            val enableDrawerBlur = prefs.enableAppDrawerBlur.getAdapter()
+            WallpaperBlurPreference(
+                enabledAdapter = enableDrawerBlur,
+                intensityAdapter = prefs.appDrawerBlur.getAdapter(),
+                label = stringResource(id = R.string.app_drawer_blur),
+                onEnable = {
+                    enableDrawerBlur.onChange(true)
+                    prefs.drawerOpacity.set(0f)
+                },
             )
             SwitchPreference(
                 label = stringResource(id = R.string.pref_all_apps_search_bar_background),

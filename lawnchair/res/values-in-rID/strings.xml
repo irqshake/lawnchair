@@ -586,8 +586,6 @@
     <string name="quickswitch_ignored_warning">Pengaturan ini akan diabaikan karena Lawnchair tidak diatur sebagai penyedia layar terbaru</string>
     <string name="quickstep_incompatible">Integrasi sistem tidak kompatibel</string>
     <string name="quickstep_incompatible_description">Perangkat Anda dikonfigurasi untuk menggunakan gestur sistem (dikenal sebagai Quickstep) disediakan oleh %1$s, tetapi versi %1$s tidak kompatibel dengan versi Android Anda. Untuk melanjutkan menggunakan perangkat Anda, harap lepas pembarian %1$s atau nonaktifkan %1$s sebagai penyedia gestur sistem.</string>
-    <string name="translucent_background">Latar belakang transparan</string>
-    <string name="translucent_background_alpha">Transparansi latar belakang</string>
     <string name="recents_actions_label">Tindakan cepat</string>
     <string name="action_share">Bagikan</string>
     <string name="action_lens">Lens</string>

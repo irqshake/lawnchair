@@ -589,8 +589,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">Несумісна системна інтеграція</string>
     <string name="quickstep_incompatible_description">Ваш пристрій налаштовано на використання системних жестів (відомих як Quickstep) від %1$s, але ця версія %1$s несумісна з вашою версією Android. Щоб продовжити користуватися пристроєм, видаліть оновлення %1$s або вимкніть %1$s як постачальника системних жестів.</string>
-    <string name="translucent_background">Напівпрозорий фон</string>
-    <string name="translucent_background_alpha">Прозорість фону</string>
     <string name="recents_actions_label">Швидкі дії</string>
     <string name="action_share">Поділитись</string>
     <string name="action_lens">Lens</string>

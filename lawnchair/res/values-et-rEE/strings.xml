@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">Neid sätteid eiratakse, kuna Lawnchair ei ole määratud hiljutiste rakenduste pakkujaks</string>
     <string name="quickstep_incompatible">Ühildumatu süsteemiintegratsioon</string>
     <string name="quickstep_incompatible_description">See seade on määratud kasutama süsteemiliigutusi (tuntud kui Quickstep), mida pakub %1$s, kuid see %1$s versioon ei ühildu Androidi versiooniga. Seadme kasutamise jätkamiseks eemalda %1$s värskendus või keela %1$s süsteemiliigutuse pakkujana.</string>
-    <string name="translucent_background">Läbipaistev taust</string>
-    <string name="translucent_background_alpha">Tausta läbipaistmatus</string>
     <string name="recents_actions_label">Kiirtoimingud</string>
     <string name="action_share">Jaga</string>
     <string name="action_lens">Lens</string>

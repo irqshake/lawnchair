@@ -15,9 +15,11 @@ import app.lawnchair.RecentsStyle
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences.rememberOpacityAdapter
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.components.QuickActionsPreferences
 import app.lawnchair.ui.preferences.components.RecentsQuickAction
+import app.lawnchair.ui.preferences.components.WallpaperBlurPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
@@ -100,20 +102,26 @@ fun QuickstepPreferences(
                     "$recentsStyleDescription\n$recentsStylePlatformNote"
                 },
             )
-            SwitchPreference(
-                adapter = prefs.recentsTranslucentBackground.getAdapter(),
-                label = stringResource(id = R.string.translucent_background),
+            SliderPreference(
+                label = stringResource(id = R.string.background_opacity),
+                adapter = rememberOpacityAdapter(
+                    opacityPref = prefs.recentsBackgroundOpacity,
+                    blurPref = prefs.enableRecentsBlur,
+                ),
+                step = 0.1f,
+                valueRange = 0F..1F,
+                showAsPercentage = true,
             )
-            val recentsTranslucentBackground by prefs.recentsTranslucentBackground.observeAsState()
-            ExpandAndShrink(visible = recentsTranslucentBackground) {
-                SliderPreference(
-                    adapter = prefs.recentsTranslucentBackgroundAlpha.getAdapter(),
-                    label = stringResource(id = R.string.translucent_background_alpha),
-                    step = 0.05f,
-                    valueRange = 0f..0.95f,
-                    showAsPercentage = true,
-                )
-            }
+            val enableRecentsBlur = prefs.enableRecentsBlur.getAdapter()
+            WallpaperBlurPreference(
+                enabledAdapter = enableRecentsBlur,
+                intensityAdapter = prefs.recentsBlur.getAdapter(),
+                label = stringResource(id = R.string.recents_blur),
+                onEnable = {
+                    enableRecentsBlur.onChange(true)
+                    prefs.recentsBackgroundOpacity.set(0f)
+                },
+            )
         }
 
         QuickActionsPreferences(

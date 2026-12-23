@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">غیر مطابقت پذیر نظام کا انضمام</string>
     <string name="quickstep_incompatible_description">آپ کے آلے کو %1$s کے ذریعہ فراہم کردہ سسٹم اشاروں (جسے Quickstep کہا جاتا ہے) کے لیے ترتیب دیا گیا ہے، لیکن %1$s کا یہ ورژن آپ کے Android ورژن کے ساتھ مطابقت نہیں رکھتا ہے۔ اپنے آلے کا استعمال جاری رکھنے کے لیے، براہ کرم %1$s اپ ڈیٹس کو اَن انسٹال کریں یا %1$s کو سسٹم اشارہ فراہم کنندہ کے طور پر غیر فعال کریں۔</string>
-    <string name="translucent_background">شفاف پس منظر</string>
-    <string name="translucent_background_alpha">پس منظر کی دھندلاپن</string>
     <string name="recents_actions_label">فوری اقدامات</string>
     <string name="action_share">شیئر کریں۔</string>
     <string name="action_lens">لینس</string>

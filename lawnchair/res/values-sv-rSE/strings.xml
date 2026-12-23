@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">Dessa inställningar kommer att ignoreras eftersom Lawnchair inte är inställd som Senaste-skärmsleverantör</string>
     <string name="quickstep_incompatible">Inkompatibel systemintegration</string>
     <string name="quickstep_incompatible_description">Din enhet är konfigurerad för att ha systemgester (kända som Quickstep) tillhandahållna av %1$s, men denna version av %1$s är inte kompatibel med din Android-version. För att fortsätta att använda din enhet, vänligen avinstallera uppdateringar till %1$s eller inaktivera %1$s som systemgestsleverantör.</string>
-    <string name="translucent_background">Genomlysande bakgrund</string>
-    <string name="translucent_background_alpha">Bakgrundens opacitet</string>
     <string name="recents_actions_label">Snabbåtgärder</string>
     <string name="action_share">Dela</string>
     <string name="action_lens">Lins</string>

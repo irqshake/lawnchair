@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">Queste impostazioni saranno ignorate perché Lawnchair non è fornitore della Schermata Recenti</string>
     <string name="quickstep_incompatible">Integrazione di sistema incompatibile</string>
     <string name="quickstep_incompatible_description">Il tuo dispositivo è configurato per avere i gesti di sistema (noti come Quickstep) forniti da %1$s, ma questa versione di %1$s non è compatibile con la tua versione di Android. Per continuare ad usare il tuo dispositivo, disinstalla gli aggiornamenti di %1$s o disabilita %1$s come fornitore dei gesti di sistema.</string>
-    <string name="translucent_background">Sfondo traslucido</string>
-    <string name="translucent_background_alpha">Opacità dello sfondo</string>
     <string name="recents_actions_label">Azioni rapide</string>
     <string name="action_share">Condividi</string>
     <string name="action_lens">Lens</string>

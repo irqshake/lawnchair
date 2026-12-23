@@ -605,8 +605,6 @@
     <string name="quickswitch_ignored_warning">Ces paramètres seront ignorés car Lawnchair n\'est pas défini comme fournisseur d\'écran Récents</string>
     <string name="quickstep_incompatible">Intégration système incompatible</string>
     <string name="quickstep_incompatible_description">Votre appareil est configuré pour que la navigation par gestes (appelée Quickstep) soit fournie par %1$s, mais la version installée n\'est pas compatible avec votre version d\'Android. Pour continuer à utiliser votre appareil, désinstallez les mises à jour de %1$s ou désactivez-le en tant que fournisseur système de navigation par gestes.</string>
-    <string name="translucent_background">Arrière-plan translucide</string>
-    <string name="translucent_background_alpha">Opacité de l\'arrière-plan</string>
     <string name="recents_actions_label">Actions rapides</string>
     <string name="action_share">Partager</string>
     <string name="action_lens">Lens</string>

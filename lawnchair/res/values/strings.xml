@@ -179,6 +179,8 @@
     <string name="dock_description">Search bar, icon count</string>
 
     <string name="app_drawer_label">App drawer</string>
+    <string name="app_drawer_blur">Blur app drawer background</string>
+    <string name="recents_blur">Blur recents background</string>
     <string name="app_drawer_description">Hidden apps, column count, icons</string>
 
     <string name="drawer_search_label">Drawer search</string>
@@ -231,55 +233,31 @@
     <string name="overlay_label">Overlay</string>
     <string name="overlay_none">None</string>
     <string name="app_closing_animation_default">Default</string>
-    <string name="app_closing_animation_default_desc">Balanced closing motion: native window animation with recents, lightweight overlay otherwise</string>
     <string name="app_closing_animation_settle">Settle</string>
-    <string name="app_closing_animation_settle_desc">Softly shrinks toward the app icon with rounded corners and almost no overshoot</string>
     <string name="app_closing_animation_glide">Glide</string>
-    <string name="app_closing_animation_glide_desc">Quick, tidy shrink toward the icon with minimal bounce</string>
     <string name="app_closing_animation_drift">Drift</string>
-    <string name="app_closing_animation_drift_desc">Slides away with a gentle downward drift and fade</string>
     <string name="app_closing_animation_fade">Fade</string>
-    <string name="app_closing_animation_fade_desc">Simple crossfade with very little rendering work</string>
     <string name="app_closing_animation_feather">Feather</string>
-    <string name="app_closing_animation_feather_desc">Ultra-light fade with a tiny scale change for low-power devices</string>
     <string name="app_closing_animation_pocket">Pocket</string>
-    <string name="app_closing_animation_pocket_desc">Fast shrink straight into the app icon without shadows or blur</string>
     <string name="app_closing_animation_cascade">Cascade</string>
-    <string name="app_closing_animation_cascade_desc">The window recedes while home screen rows settle in sequence</string>
     <string name="app_closing_animation_iris">Iris</string>
-    <string name="app_closing_animation_iris_desc">A rounded aperture closes smoothly toward the icon</string>
     <string name="app_closing_animation_magnet">Magnet</string>
-    <string name="app_closing_animation_magnet_desc">Accelerates sharply toward the icon and stops cleanly</string>
     <string name="app_closing_animation_ripple">Ripple</string>
-    <string name="app_closing_animation_ripple_desc">Gently expands and fades to reveal the home screen</string>
     <string name="app_closing_animation_system_default">System default</string>
-    <string name="app_closing_animation_system_default_desc">Skips the launcher overlay or uses the standard window motion</string>
-    <string name="app_closing_animation_platform_note">Custom window closing styles require Lawnchair to be the recents provider. With recents disabled, styles run through the launcher overlay when Use GestureNavContract is enabled.</string>
 
     <!--App opening animation-->
     <string name="app_opening_animation">App opening animation</string>
     <string name="app_opening_animation_speed">Animation speed</string>
     <string name="app_opening_animation_default">Default</string>
-    <string name="app_opening_animation_default_desc">Standard icon-to-window transition</string>
     <string name="app_opening_animation_fast">Fast</string>
-    <string name="app_opening_animation_fast_desc">Snappier icon-to-window transition with reduced shadows</string>
     <string name="app_opening_animation_fade">Fade</string>
-    <string name="app_opening_animation_fade_desc">The app window fades in over the home screen</string>
     <string name="app_opening_animation_scale_up">Scale up</string>
-    <string name="app_opening_animation_scale_up_desc">The app window scales up from the center</string>
     <string name="app_opening_animation_silky">Silky</string>
-    <string name="app_opening_animation_silky_desc">Long, fluid zoom from the icon with a late fade</string>
     <string name="app_opening_animation_fluid">Fluid</string>
-    <string name="app_opening_animation_fluid_desc">Quick, decisive icon morph with minimal shadow</string>
     <string name="app_opening_animation_bloom">Bloom</string>
-    <string name="app_opening_animation_bloom_desc">Soft centered expansion with a gentle fade</string>
     <string name="app_opening_animation_rise">Rise</string>
-    <string name="app_opening_animation_rise_desc">The app window rises from the bottom while fading in</string>
     <string name="app_opening_animation_pop">Pop</string>
-    <string name="app_opening_animation_pop_desc">A bouncy scale-up with a subtle overshoot</string>
     <string name="app_opening_animation_system_default">System default</string>
-    <string name="app_opening_animation_system_default_desc">Uses the system default activity transition</string>
-    <string name="app_opening_animation_platform_note">Animation speed and custom styles require Lawnchair to be the recents provider. Default, Scale up and System default remain available.</string>
 
     <!--Recents style-->
     <string name="recents_style">Recents style</string>
@@ -829,8 +807,6 @@
     <string name="quickstep_incompatible">Incompatible system integration</string>
     <string name="quickstep_incompatible_description">Your device is configured to have system gestures (known as Quickstep) provided by %1$s, but this version of %1$s isn\'t compatible with your Android version. To continue using your device, please uninstall %1$s updates or disable %1$s as a system gesture provider.</string>
 
-    <string name="translucent_background">Translucent background</string>
-    <string name="translucent_background_alpha">Background opacity</string>
 
     <string name="recents_actions_label">Quick actions</string>
     <string name="action_share">Share</string>

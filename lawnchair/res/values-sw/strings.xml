@@ -307,7 +307,6 @@
     <!-- QuickstepPreferences -->
     <!-- <string name="quickstep_label" /> -->
     <!-- <string name="general_label" /> -->
-    <string name="translucent_background">Mandharinyuma angavu</string>
     <string name="recents_actions_label">Vitendo vya Haraka</string>
     <!-- <string name="screenshot" /> (unknown source) -->
     <string name="action_share">Gawa</string>

@@ -101,7 +101,7 @@ fun SliderPreference(
 }
 
 @Composable
-private fun SliderPreference(
+fun SliderPreference(
     label: String,
     value: Float,
     onValueChangeFinished: (Float) -> Unit,

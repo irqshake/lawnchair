@@ -56,6 +56,8 @@ class PreferenceManager private constructor(private val context: Context) :
     val folderRows = IdpIntPref("pref_folderRows", { numFolderRows[INDEX_DEFAULT] }, reloadGrid)
 
     val drawerOpacity = FloatPref("pref_drawerOpacity", 1F, recreate)
+    val enableAppDrawerBlur = BoolPref("pref_enableAppDrawerBlur", false)
+    val appDrawerBlur = IntPref("pref_appDrawerBlur", 25)
     val coloredBackgroundLightness = FloatPref("pref_coloredBackgroundLightness", 0.9F, recreate)
     val feedProvider = StringPref("pref_feedProvider", "")
     val ignoreFeedWhitelist = BoolPref("pref_ignoreFeedWhitelist", false)
@@ -119,6 +121,9 @@ class PreferenceManager private constructor(private val context: Context) :
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", false)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25)
 
+    val enableRecentsBlur = BoolPref("pref_enableRecentsBlur", false)
+    val recentsBlur = IntPref("pref_recentsBlur", 25)
+
     val drawerListOrder = StringPref("pref_drawerListOrder", "", reloadGrid)
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
@@ -128,8 +133,7 @@ class PreferenceManager private constructor(private val context: Context) :
     val recentsActionLens = BoolPref("pref_recentsActionLens", true)
     val recentsActionClearAll = BoolPref("pref_clearAllAsAction", false)
     val recentsActionLocked = BoolPref("pref_lockedAsAction", false)
-    val recentsTranslucentBackground = BoolPref("pref_recentsTranslucentBackground", false, recreate)
-    val recentsTranslucentBackgroundAlpha = FloatPref("pref_recentTranslucentBackgroundAlpha", .8f, recreate)
+    val recentsBackgroundOpacity = FloatPref("pref_recentsBackgroundOpacity", 1F, recreate)
 
     val enableGnc = BoolPref("pref_enableGnc", isGestureNavContractCompatible, recreate)
 

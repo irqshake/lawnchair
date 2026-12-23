@@ -588,8 +588,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">Nekompatibilna sistemska integracija</string>
     <string name="quickstep_incompatible_description">Uređaj je podešen da koristi sistemske pokrete (poznate kao Quickstep), koje pruža %1$s, ali ova verzija %1$sa nije kompatibilna sa vašom verzijom Androida. Da biste nastavili da koristite uređaj, deinstalirajte ažuriranja %1$sa ili onemogućite %1$s kao dobavljača sistemskih pokreta.</string>
-    <string name="translucent_background">Poluprozirna pozadina</string>
-    <string name="translucent_background_alpha">Neprozirnost pozadine</string>
     <string name="recents_actions_label">Brze radnje</string>
     <string name="action_share">Deli</string>
     <string name="action_lens">Objektiv</string>

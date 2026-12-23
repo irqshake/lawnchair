@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">Ukompatibel systemintegrering</string>
     <string name="quickstep_incompatible_description">Enheten din er konfigurert til å ha systembevegelser (kjent som Quickstep) levert av %1$s, men denne versjonen av %1$s er ikke kompatibel med Android-versjonen din. Hvis du vil fortsette å bruke enheten, må du avinstallere %1$s-oppdateringer eller deaktivere %1$s som leverandør av systembevegelser.</string>
-    <string name="translucent_background">Gjennomskinn bakgrunn</string>
-    <string name="translucent_background_alpha">Bakgrunnsgjennomsiktighet</string>
     <string name="recents_actions_label">Raske handlinger</string>
     <string name="action_share">Del</string>
     <string name="action_lens">Linse</string>

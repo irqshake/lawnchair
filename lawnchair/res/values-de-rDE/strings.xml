@@ -587,8 +587,6 @@
     <string name="quickswitch_ignored_warning">Diese Einstellungen werden ignoriert, da Lawnchair nicht als Letzte-Apps-Anbieter eingestellt ist</string>
     <string name="quickstep_incompatible">Inkompatible Systemintegration</string>
     <string name="quickstep_incompatible_description">Dein Gerät ist so konfiguriert, dass Systemgesten (bekannt als Quickstep) von %1$s bereitgestellt werden, diese Version von %1$s ist jedoch nicht mit deiner Android-Version kompatibel. Um dein Gerät weiterzuverwenden, deinstalliere bitte %1$s-Updates oder deaktiviere %1$s als Systemgesten-Provider.</string>
-    <string name="translucent_background">Transluzenter Hintergrund</string>
-    <string name="translucent_background_alpha">Hintergrunddeckkraft</string>
     <string name="recents_actions_label">Schnellaktionen</string>
     <string name="action_share">Teilen</string>
     <string name="action_lens">Lens</string>

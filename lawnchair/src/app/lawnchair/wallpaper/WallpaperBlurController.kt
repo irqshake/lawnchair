@@ -25,12 +25,10 @@ import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
-import com.android.launcher3.LauncherAppState
 import com.android.launcher3.uioverrides.states.AllAppsState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.quickstep.RecentsActivity
 import java.util.concurrent.Executors
-import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -196,10 +194,10 @@ class WallpaperBlurController(
             Log.w(TAG, "Failed to read wallpaper id", t)
             return
         }
+        val width = viewportWidth
+        val height = viewportHeight
         val radius = blurRadius(surface)
-        val bitmapWidth = max(viewportWidth, defaultWallpaperWidth())
-        val bitmapHeight = viewportHeight
-        val key = cache.buildKey(wallpaperId, bitmapWidth, bitmapHeight, radius)
+        val key = cache.buildKey(wallpaperId, width, height, radius)
 
         if (key == appliedKey && view.background is ParallaxBitmapDrawable) {
             return
@@ -229,8 +227,8 @@ class WallpaperBlurController(
                         } else {
                             cache.generateAndSave(
                                 key,
-                                bitmapWidth,
-                                bitmapHeight,
+                                width,
+                                height,
                                 radius,
                                 wallpaperManager,
                             )
@@ -274,15 +272,6 @@ class WallpaperBlurController(
         BlurSurface.HOME -> prefs.wallpaperBlur.get()
         BlurSurface.APP_DRAWER -> prefs.appDrawerBlur.get()
         BlurSurface.RECENTS -> prefs.recentsBlur.get()
-    }
-
-    private fun defaultWallpaperWidth(): Int {
-        return try {
-            LauncherAppState.getIDP(appContext).defaultWallpaperSize?.x ?: viewportWidth
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to read default wallpaper size", t)
-            viewportWidth
-        }
     }
 
     private fun applyBitmap(key: String, bitmap: Bitmap) {

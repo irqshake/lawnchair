@@ -27,6 +27,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Stores a pre-blurred copy of the static system wallpaper on disk so the launcher does not have
@@ -70,8 +73,39 @@ internal class BlurredWallpaperCache(private val context: Context) {
             null
         } ?: return null
 
+        val drawableWidth = wallpaper.intrinsicWidth
+        val drawableHeight = wallpaper.intrinsicHeight
+        val hasIntrinsicSize = drawableWidth > 0 && drawableHeight > 0
+        val cacheWidth: Int
+        val cacheHeight: Int
+        val sourceWidth: Float
+        val sourceHeight: Float
+        val sourceTop: Float
+        if (hasIntrinsicSize) {
+            // Mirror the system's static wallpaper window: scale the cropped wallpaper
+            // uniformly to cover the viewport, keep its full width for parallax, and
+            // center-crop any vertical overflow.
+            val coverScale = max(
+                width.toFloat() / drawableWidth,
+                height.toFloat() / drawableHeight,
+            )
+            cacheWidth = (drawableWidth * coverScale)
+                .roundToInt()
+                .coerceAtLeast(width)
+            cacheHeight = height
+            sourceWidth = drawableWidth.toFloat()
+            sourceHeight = min(drawableHeight.toFloat(), height / coverScale)
+            sourceTop = max(0f, (drawableHeight - sourceHeight) / 2f)
+        } else {
+            cacheWidth = width
+            cacheHeight = height
+            sourceWidth = width.toFloat()
+            sourceHeight = height.toFloat()
+            sourceTop = 0f
+        }
+
         val originalBitmap = try {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(cacheWidth, cacheHeight, Bitmap.Config.ARGB_8888)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to allocate wallpaper bitmap", t)
             return null
@@ -79,7 +113,13 @@ internal class BlurredWallpaperCache(private val context: Context) {
 
         try {
             val canvas = Canvas(originalBitmap)
-            wallpaper.setBounds(0, 0, width, height)
+            canvas.scale(cacheWidth / sourceWidth, cacheHeight / sourceHeight)
+            canvas.translate(0f, -sourceTop)
+            if (hasIntrinsicSize) {
+                wallpaper.setBounds(0, 0, drawableWidth, drawableHeight)
+            } else {
+                wallpaper.setBounds(0, 0, cacheWidth, cacheHeight)
+            }
             wallpaper.draw(canvas)
         } catch (t: Throwable) {
             originalBitmap.recycle()
@@ -182,7 +222,7 @@ internal class BlurredWallpaperCache(private val context: Context) {
 
     companion object {
         private const val TAG = "BlurredWallpaperCache"
-        private const val CACHE_VERSION = "v3"
+        private const val CACHE_VERSION = "v4"
         private const val MAX_CACHE_FILES = 6
     }
 }

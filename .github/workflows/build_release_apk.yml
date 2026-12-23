@@ -6,8 +6,6 @@ on:
 jobs:
   build-release-apk:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,20 +38,8 @@ jobs:
           fi
       - name: Build release APK
         run: ./gradlew assembleLawnWithQuickstepGithubRelease
-      - name: Publish APK release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          apk=$(find build/outputs/apk -name '*.apk' -print -quit)
-          test -n "$apk"
-          mkdir -p dist
-          cp "$apk" dist/Lawnchair.apk
-          tag="latest-release-apk"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/Lawnchair.apk --clobber
-          else
-            gh release create "$tag" dist/Lawnchair.apk \
-              --title "Latest Release APK" \
-              --notes "Built from commit ${GITHUB_SHA}" \
-              --prerelease
-          fi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Release APK
+          path: build/outputs/apk/**/*.apk

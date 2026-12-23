@@ -108,6 +108,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var canShowHint = false
 
     private val bg = DrawableTokens.SearchInputFg.resolve(context)
+    private lateinit var bgOverlay: View
     private val bgAlphaAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 300
         interpolator = DecelerateInterpolator()
@@ -124,8 +125,22 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     override fun onFinishInflate() {
         super.onFinishInflate()
 
-        val wrapper = ViewCompat.requireViewById<View>(this, R.id.search_wrapper)
-        wrapper.background = bg
+        val wrapper = ViewCompat.requireViewById<FrameLayout>(this, R.id.search_wrapper)
+        bgOverlay = View(context).apply {
+            background = bg
+            alpha = bgAlpha
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        wrapper.addView(
+            bgOverlay,
+            0,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
         setupPadding()
         launcher.deviceProfile.inv.addOnChangeListener(this)
         bgAlphaAnimator.addUpdateListener { updateBgAlpha() }
@@ -455,7 +470,10 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private fun updateBgAlpha() {
         val fraction = bgAlphaAnimator.animatedFraction
-        bg.alpha = (Utilities.mapRange(fraction, 0f, bgAlpha) * 255).toInt()
+        val alpha = Utilities.mapRange(fraction, 0f, bgAlpha)
+        if (bgOverlay.alpha != alpha) {
+            bgOverlay.alpha = alpha
+        }
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {

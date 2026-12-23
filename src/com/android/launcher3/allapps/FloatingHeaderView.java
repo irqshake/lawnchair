@@ -71,16 +71,22 @@ public class FloatingHeaderView extends LinearLayout implements
                     }
 
                     int current = -mCurrentRV.computeVerticalScrollOffset();
-                    boolean headerCollapsed = mHeaderCollapsed;
+                    int oldProtectionHeight = getPeripheralProtectionHeight(false);
+                    int oldClipTop = getClipTop();
                     moved(current);
                     applyVerticalMove();
-                    if (headerCollapsed != mHeaderCollapsed) {
-                        ActivityAllAppsContainerView<?> parent =
-                                (ActivityAllAppsContainerView<?>) getParent();
-                        parent.invalidateHeader();
+                    if (oldProtectionHeight != getPeripheralProtectionHeight(false)
+                            || oldClipTop != getClipTop()) {
+                        notifyHeaderInvalidated();
                     }
                 }
             };
+
+    private void notifyHeaderInvalidated() {
+        if (getParent() instanceof ActivityAllAppsContainerView<?> parent) {
+            parent.invalidateHeader();
+        }
+    }
 
     protected final Map<AllAppsRow, PluginHeaderRow> mPluginRows = new ArrayMap<>();
 
@@ -361,8 +367,14 @@ public class FloatingHeaderView extends LinearLayout implements
             return;
         }
 
+        int oldProtectionHeight = getPeripheralProtectionHeight(false);
+        int oldClipTop = getClipTop();
         mFloatingRowsCollapsed = collapsed;
         onHeightUpdated();
+        if (oldProtectionHeight != getPeripheralProtectionHeight(false)
+                || oldClipTop != getClipTop()) {
+            notifyHeaderInvalidated();
+        }
     }
 
     public int getClipTop() {
@@ -370,6 +382,8 @@ public class FloatingHeaderView extends LinearLayout implements
     }
 
     public void reset(boolean animate) {
+        int oldProtectionHeight = getPeripheralProtectionHeight(false);
+        int oldClipTop = getClipTop();
         if (mAnimator.isStarted()) {
             mAnimator.cancel();
         }
@@ -386,6 +400,10 @@ public class FloatingHeaderView extends LinearLayout implements
         mSnappedScrolledY = -mMaxTranslation;
         if (!PreferenceExtensionsKt.firstBlocking (pref2.getRememberPosition ())) {
             mCurrentRV.scrollToTop();
+        }
+        if (oldProtectionHeight != getPeripheralProtectionHeight(false)
+                || oldClipTop != getClipTop()) {
+            notifyHeaderInvalidated();
         }
     }
 
@@ -419,8 +437,14 @@ public class FloatingHeaderView extends LinearLayout implements
 
     @Override
     public void onAnimationUpdate(ValueAnimator animation) {
+        int oldProtectionHeight = getPeripheralProtectionHeight(false);
+        int oldClipTop = getClipTop();
         mTranslationY = (Integer) animation.getAnimatedValue();
         applyVerticalMove();
+        if (oldProtectionHeight != getPeripheralProtectionHeight(false)
+                || oldClipTop != getClipTop()) {
+            notifyHeaderInvalidated();
+        }
     }
 
     @Override

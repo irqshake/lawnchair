@@ -28,7 +28,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Outline;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -38,7 +37,6 @@ import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup.MarginLayoutParams;
-import android.view.ViewOutlineProvider;
 
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
@@ -71,6 +69,7 @@ public class ClipIconView extends View implements ClipPathView {
     private final Rect mStartRevealRect = new Rect();
     private final Rect mEndRevealRect = new Rect();
     private Path mClipPath;
+    private final Path mOutlineClipPath = new Path();
     private float mTaskCornerRadius;
 
     private final Rect mOutline = new Rect();
@@ -201,7 +200,6 @@ public class ClipIconView extends View implements ClipPathView {
             mForeground.setBounds(sTmpRect);
         }
         invalidate();
-        invalidateOutline();
     }
 
     private void setBackgroundDrawableBounds(float scale, boolean isLandscape) {
@@ -285,20 +283,13 @@ public class ClipIconView extends View implements ClipPathView {
             }
             setBackgroundDrawableBounds(bgDrawableStartScale, dp.isLandscape);
             mEndRevealRect.set(0, 0, lp.width, lp.height);
-            setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(mOutline, mTaskCornerRadius);
-                }
-            });
-            setClipToOutline(true);
         } else {
             setBackground(drawable);
-            setClipToOutline(false);
         }
+        setOutlineProvider(null);
+        setClipToOutline(false);
 
         invalidate();
-        invalidateOutline();
     }
 
     @Override
@@ -310,6 +301,12 @@ public class ClipIconView extends View implements ClipPathView {
     @Override
     public void draw(Canvas canvas) {
         int count = canvas.save();
+        if (mIsAdaptiveIcon) {
+            mOutlineClipPath.reset();
+            mOutlineClipPath.addRoundRect(mOutline.left, mOutline.top, mOutline.right,
+                    mOutline.bottom, mTaskCornerRadius, mTaskCornerRadius, Path.Direction.CW);
+            canvas.clipPath(mOutlineClipPath);
+        }
         if (mClipPath != null) {
             canvas.clipPath(mClipPath);
         }

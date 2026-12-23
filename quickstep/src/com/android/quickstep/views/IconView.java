@@ -17,6 +17,7 @@ package com.android.quickstep.views;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -42,10 +43,18 @@ public class IconView extends View implements TaskViewIcon {
     private static final int INDEX_CONTENT_ALPHA = 0;
     private static final int INDEX_MODAL_ALPHA = 1;
 
+    private static ColorFilter sCachedTintFilter;
+    private static int sCachedTintColor;
+    private static float sCachedTintAmount;
+    private static boolean sHasCachedTintFilter;
+
     private final MultiValueAlpha mMultiValueAlpha;
 
     @Nullable
     private Drawable mDrawable;
+    @Nullable
+    private ColorFilter mColorFilter;
+    private boolean mHasColorFilter;
     private int mDrawableWidth, mDrawableHeight;
 
     public IconView(Context context) {
@@ -76,6 +85,8 @@ public class IconView extends View implements TaskViewIcon {
             mDrawable.setCallback(null);
         }
         mDrawable = d;
+        mColorFilter = null;
+        mHasColorFilter = false;
         if (mDrawable != null) {
             mDrawable.setCallback(this);
             setDrawableSizeInternal(getWidth(), getHeight());
@@ -173,7 +184,22 @@ public class IconView extends View implements TaskViewIcon {
     @Override
     public void setIconColorTint(int color, float amount) {
         if (mDrawable != null) {
-            mDrawable.setColorFilter(Utilities.makeColorTintingColorFilter(color, amount));
+            ColorFilter filter;
+            if (sHasCachedTintFilter && color == sCachedTintColor
+                    && Float.compare(amount, sCachedTintAmount) == 0) {
+                filter = sCachedTintFilter;
+            } else {
+                filter = Utilities.makeColorTintingColorFilter(color, amount);
+                sCachedTintFilter = filter;
+                sCachedTintColor = color;
+                sCachedTintAmount = amount;
+                sHasCachedTintFilter = true;
+            }
+            if (!mHasColorFilter || mColorFilter != filter) {
+                mDrawable.setColorFilter(filter);
+                mColorFilter = filter;
+                mHasColorFilter = true;
+            }
         }
     }
 

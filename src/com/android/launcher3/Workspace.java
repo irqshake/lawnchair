@@ -1470,7 +1470,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         updatePageAlphaValues();
         updatePageScrollValues();
-        enableHwLayersOnVisiblePages();
+        if (mChildrenLayersEnabled) {
+            enableHwLayersOnVisiblePages();
+        }
     }
 
     public void showPageIndicatorAtCurrentScroll() {
@@ -1690,34 +1692,35 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     private void enableHwLayersOnVisiblePages() {
-        if (mChildrenLayersEnabled) {
-            final int screenCount = getChildCount();
+        if (!mChildrenLayersEnabled) {
+            return;
+        }
+        final int screenCount = getChildCount();
 
-            final int[] visibleScreens = getVisibleChildrenRange();
-            int leftScreen = visibleScreens[0];
-            int rightScreen = visibleScreens[1];
-            if (mForceDrawAdjacentPages) {
-                // In overview mode, make sure that the two side pages are visible.
-                leftScreen = Utilities.boundToRange(getCurrentPage() - 1, 0, rightScreen);
-                rightScreen = Utilities.boundToRange(getCurrentPage() + 1,
-                        leftScreen, getPageCount() - 1);
-            }
+        final int[] visibleScreens = getVisibleChildrenRange();
+        int leftScreen = visibleScreens[0];
+        int rightScreen = visibleScreens[1];
+        if (mForceDrawAdjacentPages) {
+            // In overview mode, make sure that the two side pages are visible.
+            leftScreen = Utilities.boundToRange(getCurrentPage() - 1, 0, rightScreen);
+            rightScreen = Utilities.boundToRange(getCurrentPage() + 1,
+                    leftScreen, getPageCount() - 1);
+        }
 
-            if (leftScreen == rightScreen) {
-                // make sure we're caching at least two pages always
-                if (rightScreen < screenCount - 1) {
-                    rightScreen++;
-                } else if (leftScreen > 0) {
-                    leftScreen--;
-                }
+        if (leftScreen == rightScreen) {
+            // make sure we're caching at least two pages always
+            if (rightScreen < screenCount - 1) {
+                rightScreen++;
+            } else if (leftScreen > 0) {
+                leftScreen--;
             }
+        }
 
-            for (int i = 0; i < screenCount; i++) {
-                final CellLayout layout = (CellLayout) getPageAt(i);
-                // enable layers between left and right screen inclusive.
-                boolean enableLayer = leftScreen <= i && i <= rightScreen;
-                layout.enableHardwareLayer(enableLayer);
-            }
+        for (int i = 0; i < screenCount; i++) {
+            final CellLayout layout = (CellLayout) getPageAt(i);
+            // enable layers between left and right screen inclusive.
+            boolean enableLayer = leftScreen <= i && i <= rightScreen;
+            layout.enableHardwareLayer(enableLayer);
         }
     }
 

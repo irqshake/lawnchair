@@ -28,6 +28,11 @@ import android.view.ViewRootImpl;
 import com.android.launcher3.Utilities;
 import com.android.quickstep.RemoteAnimationTargets.ReleaseCheck;
 
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 import app.lawnchair.compat.LawnchairQuickstepCompat;
 
 /**
@@ -39,8 +44,12 @@ import app.lawnchair.compat.LawnchairQuickstepCompat;
 public class SurfaceTransactionApplier extends ReleaseCheck {
 
     private static final int MSG_UPDATE_SEQUENCE_NUMBER = 0;
+    private static final int MAX_TRANSACTION_POOL_SIZE = 4;
 
     private final Handler mApplyHandler;
+    private final ArrayDeque<Transaction> mTransactionPool = new ArrayDeque<>();
+    private final Set<Transaction> mAcquiredTransactions =
+            Collections.newSetFromMap(new IdentityHashMap<>());
 
     private boolean mInitialized;
     private SurfaceControl mBarrierSurfaceControl;
@@ -94,6 +103,42 @@ public class SurfaceTransactionApplier extends ReleaseCheck {
     }
 
     /**
+     * Obtains a transaction for simple surface property updates (transform, alpha, crop, layer).
+     * Pass the returned transaction to {@link #scheduleApply(Transaction)} and do not retain a
+     * reference to it afterwards. Once consumed by the applier, it is recycled internally.
+     */
+    public Transaction obtainTransaction() {
+        Transaction transaction;
+        synchronized (mTransactionPool) {
+            transaction = mTransactionPool.pollFirst();
+        }
+        if (transaction == null) {
+            transaction = new Transaction();
+        }
+        synchronized (mAcquiredTransactions) {
+            mAcquiredTransactions.add(transaction);
+        }
+        return transaction;
+    }
+
+    private boolean isAcquiredTransaction(Transaction transaction) {
+        synchronized (mAcquiredTransactions) {
+            return mAcquiredTransactions.remove(transaction);
+        }
+    }
+
+    private void clearAndRecycleTransaction(Transaction transaction) {
+        if (Utilities.ATLEAST_S) {
+            transaction.clear();
+        }
+        synchronized (mTransactionPool) {
+            if (mTransactionPool.size() < MAX_TRANSACTION_POOL_SIZE) {
+                mTransactionPool.offerFirst(transaction);
+            }
+        }
+    }
+
+    /**
      * Schedules applying surface parameters on the next frame.
      *
      * @param params The surface parameters to apply. DO NOT MODIFY the list after passing into
@@ -110,12 +155,17 @@ public class SurfaceTransactionApplier extends ReleaseCheck {
      * @param t The transaction to apply. DO NOT MODIFY it after passing it to this method.
      */
     public void scheduleApply(Transaction t) {
+        final boolean recycle = isAcquiredTransaction(t);
         if (!mInitialized) {
             t.apply();
+            if (recycle) {
+                clearAndRecycleTransaction(t);
+            }
             return;
         }
         View view = mTargetViewRootImpl.getView();
         if (view == null) {
+            // The transaction was not applied, so it cannot safely be reused.
             return;
         }
 
@@ -133,6 +183,9 @@ public class SurfaceTransactionApplier extends ReleaseCheck {
                 mTargetViewRootImpl.mergeWithNextTransaction(t, frame);
             } else {
                 t.apply();
+            }
+            if (recycle) {
+                clearAndRecycleTransaction(t);
             }
             Message.obtain(mApplyHandler, MSG_UPDATE_SEQUENCE_NUMBER, toApplySeqNo, 0)
                     .sendToTarget();

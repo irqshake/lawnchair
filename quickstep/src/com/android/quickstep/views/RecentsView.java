@@ -115,6 +115,7 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.RemoteAnimationTarget;
+import android.view.SurfaceControl.Transaction;
 import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
@@ -206,7 +207,6 @@ import com.android.quickstep.util.RecentsOrientedState;
 import com.android.quickstep.util.SplitAnimationController.Companion.SplitAnimInitProps;
 import com.android.quickstep.util.SplitAnimationTimings;
 import com.android.quickstep.util.SplitSelectStateController;
-import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.TaskGridNavHelper;
 import com.android.quickstep.util.TaskViewSimulator;
@@ -766,6 +766,8 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     private int[] mRecentsStyleDrawingOrder = new int[0];
     private float[] mRecentsStyleDrawingOffsets = new float[0];
     private boolean mRecentsStyleDrawingOrderEnabled;
+    private RecentsStyle mRecentsStyle = RecentsStyle.DEFAULT;
+    private int[] mTempPageScrolls = new int[0];
 
     @Nullable
     private DesktopRecentsTransitionController mDesktopRecentsTransitionController;
@@ -1100,7 +1102,15 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) {
+            refreshRecentsStyle();
+        }
         updateTaskStackListenerState();
+    }
+
+    private void refreshRecentsStyle() {
+        mRecentsStyle = PreferenceCache.get(
+                PreferenceManager2.getInstance(getContext()).getRecentsStyle());
     }
 
     public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
@@ -1133,6 +1143,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        refreshRecentsStyle();
         updateTaskStackListenerState();
         mModel.getThumbnailCache().getHighResLoadingState().addCallback(this);
         mContainer.addMultiWindowModeChangedListener(mMultiWindowModeChangedListener);
@@ -1305,11 +1316,15 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             appAnimator.setDuration(RECENTS_LAUNCH_DURATION);
             appAnimator.setInterpolator(ACCELERATE_DECELERATE);
             final Matrix matrix = new Matrix();
+            final float[] matrixValues = new float[9];
             appAnimator.addUpdateListener(valueAnimator -> {
                 float percent = valueAnimator.getAnimatedFraction();
-                SurfaceTransaction transaction = new SurfaceTransaction();
+                Transaction transaction = surfaceApplier.obtainTransaction();
                 for (int i = apps.length - 1; i >= 0; --i) {
                     RemoteAnimationTarget app = apps[i];
+                    if (app.leash == null || !app.leash.isValid()) {
+                        continue;
+                    }
 
                     float dx = mContainer.getDeviceProfile().widthPx * (1 - percent) / 2
                             + app.screenSpaceBounds.left * percent;
@@ -1317,9 +1332,8 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                             + app.screenSpaceBounds.top * percent;
                     matrix.setScale(percent, percent);
                     matrix.postTranslate(dx, dy);
-                    transaction.forSurface(app.leash)
-                            .setAlpha(percent)
-                            .setMatrix(matrix);
+                    transaction.setAlpha(app.leash, percent)
+                            .setMatrix(app.leash, matrix, matrixValues);
                 }
                 surfaceApplier.scheduleApply(transaction);
             });
@@ -1327,11 +1341,15 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                 @Override
                 public void onAnimationStart(Animator animation) {
                     super.onAnimationStart(animation);
-                    final SurfaceTransaction showTransaction = new SurfaceTransaction();
+                    final Transaction showTransaction = surfaceApplier.obtainTransaction();
                     for (int i = apps.length - 1; i >= 0; --i) {
-                        showTransaction.getTransaction().show(apps[i].leash);
-                        showTransaction.forSurface(apps[i].leash).setLayer(
-                                Integer.MAX_VALUE - 1000 + apps[i].prefixOrderIndex);
+                        RemoteAnimationTarget app = apps[i];
+                        if (app.leash == null || !app.leash.isValid()) {
+                            continue;
+                        }
+                        showTransaction.show(app.leash);
+                        showTransaction.setLayer(app.leash,
+                                Integer.MAX_VALUE - 1000 + app.prefixOrderIndex);
                     }
                     surfaceApplier.scheduleApply(showTransaction);
                 }
@@ -2338,8 +2356,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     }
 
     private void updateRecentsStyleTransforms(int scroll) {
-        RecentsStyle style = PreferenceCache.get(
-                PreferenceManager2.getInstance(getContext()).getRecentsStyle());
+        RecentsStyle style = mRecentsStyle;
         boolean styleSupported = style != RecentsStyle.DEFAULT
                 && !showAsGrid()
                 && !mContainer.getDeviceProfile().isTablet
@@ -5805,7 +5822,12 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     @Override
     protected boolean getPageScrolls(int[] outPageScrolls, boolean layoutChildren,
             ComputePageScrollsLogic scrollLogic) {
-        int[] newPageScrolls = new int[outPageScrolls.length];
+        if (mTempPageScrolls.length != outPageScrolls.length) {
+            mTempPageScrolls = new int[outPageScrolls.length];
+        } else {
+            Arrays.fill(mTempPageScrolls, 0);
+        }
+        int[] newPageScrolls = mTempPageScrolls;
         super.getPageScrolls(newPageScrolls, layoutChildren, scrollLogic);
         boolean showAsFullscreen = showAsFullscreen();
         boolean showAsGrid = showAsGrid();
@@ -6201,14 +6223,17 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         if (!show && mColorTint == 0) {
             if (mTintingAnimator != null) {
                 mTintingAnimator.cancel();
-                mTintingAnimator = null;
             }
             return;
         }
 
-        mTintingAnimator = ObjectAnimator.ofFloat(this, COLOR_TINT,
-                show ? FOREGROUND_SCRIM_TINT : 0f);
-        mTintingAnimator.setAutoCancel(true);
+        if (mTintingAnimator == null) {
+            mTintingAnimator = ObjectAnimator.ofFloat(this, COLOR_TINT, 0f);
+            mTintingAnimator.setAutoCancel(true);
+        } else {
+            mTintingAnimator.cancel();
+        }
+        mTintingAnimator.setFloatValues(mColorTint, show ? FOREGROUND_SCRIM_TINT : 0f);
         mTintingAnimator.start();
     }
 

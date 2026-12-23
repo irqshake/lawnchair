@@ -36,6 +36,8 @@ public class MultipageCellLayout extends CellLayout {
 
     private final Drawable mLeftBackground;
     private final Drawable mRightBackground;
+    private int mLeftBackgroundAlpha = 0;
+    private int mRightBackgroundAlpha = 0;
 
     private boolean mSeamWasAdded = false;
 
@@ -66,11 +68,9 @@ public class MultipageCellLayout extends CellLayout {
     public MultipageCellLayout(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
         mLeftBackground = getContext().getDrawable(R.drawable.bg_celllayout);
-        mLeftBackground.setCallback(this);
         mLeftBackground.setAlpha(0);
 
         mRightBackground = getContext().getDrawable(R.drawable.bg_celllayout);
-        mRightBackground.setCallback(this);
         mRightBackground.setAlpha(0);
 
         DeviceProfile deviceProfile = mActivity.getDeviceProfile();
@@ -131,14 +131,14 @@ public class MultipageCellLayout extends CellLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         float animatedWorkspaceMargin = mSpaceBetweenCellLayoutsPx * mSpringLoadedProgress;
-        if (mLeftBackground.getAlpha() > 0) {
+        if (mLeftBackgroundAlpha > 0) {
             canvas.save();
             canvas.translate(-animatedWorkspaceMargin, 0);
             mLeftBackground.setState(mBackground.getState());
             mLeftBackground.draw(canvas);
             canvas.restore();
         }
-        if (mRightBackground.getAlpha() > 0) {
+        if (mRightBackgroundAlpha > 0) {
             canvas.save();
             canvas.translate(animatedWorkspaceMargin, 0);
             mRightBackground.setState(mBackground.getState());
@@ -185,8 +185,15 @@ public class MultipageCellLayout extends CellLayout {
 
     @Override
     protected void updateBgAlpha() {
-        mLeftBackground.setAlpha((int) (mSpringLoadedProgress * 255));
-        mRightBackground.setAlpha((int) (mSpringLoadedProgress * 255));
+        int alpha = (int) (mSpringLoadedProgress * 255);
+        if (mLeftBackgroundAlpha != alpha) {
+            mLeftBackgroundAlpha = alpha;
+            mLeftBackground.setAlpha(alpha);
+        }
+        if (mRightBackgroundAlpha != alpha) {
+            mRightBackgroundAlpha = alpha;
+            mRightBackground.setAlpha(alpha);
+        }
     }
 
     @Override

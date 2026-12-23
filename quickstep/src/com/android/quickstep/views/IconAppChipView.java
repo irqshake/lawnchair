@@ -22,13 +22,16 @@ import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_X;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Y;
 
 import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.RectEvaluator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Canvas;
 import android.graphics.Outline;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -70,6 +73,8 @@ public class IconAppChipView extends FrameLayout implements TaskViewIcon {
     private TextView mIconTextExpandedView;
     private ImageView mIconArrowView;
     private final Rect mBackgroundRelativeLtrLocation = new Rect();
+    private final Rect mBackgroundClipBounds = new Rect();
+    private final Path mBackgroundClipPath = new Path();
     final RectEvaluator mBackgroundAnimationRectEvaluator =
             new RectEvaluator(mBackgroundRelativeLtrLocation);
     private final int mCollapsedMenuDefaultWidth;
@@ -275,12 +280,7 @@ public class IconAppChipView extends FrameLayout implements TaskViewIcon {
             final Rect mRtlAppliedOutlineBounds = new Rect();
             @Override
             public void getOutline(View view, Outline outline) {
-                mRtlAppliedOutlineBounds.set(mBackgroundRelativeLtrLocation);
-                if (isLayoutRtl()) {
-                    int width = getWidth();
-                    mRtlAppliedOutlineBounds.left = width - mBackgroundRelativeLtrLocation.right;
-                    mRtlAppliedOutlineBounds.right = width - mBackgroundRelativeLtrLocation.left;
-                }
+                getBackgroundBounds(mRtlAppliedOutlineBounds);
                 outline.setRoundRect(
                         mRtlAppliedOutlineBounds, mRtlAppliedOutlineBounds.height() / 2f);
             }
@@ -377,7 +377,7 @@ public class IconAppChipView extends FrameLayout implements TaskViewIcon {
                     mBackgroundAnimationRectEvaluator,
                     initialBackground,
                     expandedBackgroundBounds);
-            backgroundAnimator.addUpdateListener(valueAnimator -> invalidateOutline());
+            backgroundAnimator.addUpdateListener(valueAnimator -> invalidate());
 
             float iconViewScaling = mIconViewDrawableExpandedSize / (float) mAppIconSize;
             float arrowTranslationX =
@@ -415,7 +415,7 @@ public class IconAppChipView extends FrameLayout implements TaskViewIcon {
                     mBackgroundAnimationRectEvaluator,
                     initialBackground,
                     collapsedBackgroundBounds);
-            backgroundAnimator.addUpdateListener(valueAnimator -> invalidateOutline());
+            backgroundAnimator.addUpdateListener(valueAnimator -> invalidate());
 
             mAnimator.playTogether(
                     expandedTextClipAnim,
@@ -431,7 +431,38 @@ public class IconAppChipView extends FrameLayout implements TaskViewIcon {
         }
 
         mAnimator.setInterpolator(EMPHASIZED);
+        mAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mAnimator == animation) {
+                    invalidateOutline();
+                }
+            }
+        });
         mAnimator.start();
+    }
+
+    private void getBackgroundBounds(Rect out) {
+        out.set(mBackgroundRelativeLtrLocation);
+        if (isLayoutRtl()) {
+            int width = getWidth();
+            out.left = width - mBackgroundRelativeLtrLocation.right;
+            out.right = width - mBackgroundRelativeLtrLocation.left;
+        }
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        int saveCount = canvas.save();
+        getBackgroundBounds(mBackgroundClipBounds);
+        mBackgroundClipPath.reset();
+        float radius = mBackgroundClipBounds.height() / 2f;
+        mBackgroundClipPath.addRoundRect(mBackgroundClipBounds.left, mBackgroundClipBounds.top,
+                mBackgroundClipBounds.right, mBackgroundClipBounds.bottom, radius, radius,
+                Path.Direction.CW);
+        canvas.clipPath(mBackgroundClipPath);
+        super.draw(canvas);
+        canvas.restoreToCount(saveCount);
     }
 
     private Rect getCollapsedBackgroundLtrBounds() {

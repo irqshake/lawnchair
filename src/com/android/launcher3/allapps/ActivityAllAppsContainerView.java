@@ -337,6 +337,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        invalidateHeader();
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (isSearchBarFloating()) {
@@ -801,18 +807,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             layoutBelowSearchContainer(mHeader, false /* includeTabsMargin */);
         }
+        invalidateHeader();
     }
 
     protected void updateHeaderScroll(int scrolledOffset) {
         if (PreferenceCache.get(pref2.getHideAppDrawerSearchBar()))
             return;
         float prog1 = Utilities.boundToRange((float) scrolledOffset / mHeaderThreshold, 0f, 1f);
+        int oldScrimColor = mScrimColor;
         int headerColor = getHeaderColor(prog1);
         int tabsAlpha = mHeader.getPeripheralProtectionHeight(/* expectedHeight */ false) == 0 ? 0
                 : (int) (Utilities.boundToRange(
                         (scrolledOffset + mHeader.mSnappedScrolledY) / mHeaderThreshold, 0f, 1f)
                         * 255);
-        if (headerColor != mHeaderColor || mTabsProtectionAlpha != tabsAlpha) {
+        if (headerColor != mHeaderColor || mTabsProtectionAlpha != tabsAlpha
+                || oldScrimColor != mScrimColor) {
             mHeaderColor = headerColor;
             mTabsProtectionAlpha = tabsAlpha;
             invalidateHeader();
@@ -1070,6 +1079,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             }
         }
         updateBackgroundVisibility(dp);
+        invalidateHeader();
 
         int navBarScrimColor = Themes.getNavBarScrimColor(mActivityContext);
         if (mNavBarScrimPaint.getColor() != navBarScrimColor) {
@@ -1079,8 +1089,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     protected void updateBackgroundVisibility(DeviceProfile deviceProfile) {
-        boolean visible = deviceProfile.isTablet || mForceBottomSheetVisible;
-        mBottomSheetBackground.setVisibility(visible ? View.VISIBLE : View.GONE);
+        int visibility = (deviceProfile.isTablet || mForceBottomSheetVisible)
+                ? View.VISIBLE : View.GONE;
+        if (mBottomSheetBackground.getVisibility() != visibility) {
+            mBottomSheetBackground.setVisibility(visibility);
+            invalidateHeader();
+        }
         // Note: For tablets, the opaque background and header protection are added in
         // drawOnScrim.
         // For the taskbar entrypoint, the scrim is drawn by its abstract slide in view
@@ -1090,7 +1104,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private void setBottomSheetAlpha(float alpha) {
         // Bottom sheet alpha is always 1 for tablets.
-        mBottomSheetAlpha = mActivityContext.getDeviceProfile().isTablet ? 1f : alpha;
+        float resolvedAlpha = mActivityContext.getDeviceProfile().isTablet ? 1f : alpha;
+        if (mBottomSheetAlpha != resolvedAlpha) {
+            mBottomSheetAlpha = resolvedAlpha;
+            invalidateHeader();
+        }
     }
 
     @VisibleForTesting
@@ -1302,6 +1320,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mHeader.isSetUp()) {
             mHeader.setActiveRV(getCurrentPage());
         }
+        invalidateHeader();
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
@@ -1449,8 +1468,18 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     @Override
     public void setTranslationY(float translationY) {
-        super.setTranslationY(translationY);
-        invalidateHeader();
+        if (getTranslationY() != translationY) {
+            super.setTranslationY(translationY);
+            invalidateHeader();
+        }
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        if (getAlpha() != alpha) {
+            super.setAlpha(alpha);
+            invalidateHeader();
+        }
     }
 
     /**
@@ -1582,7 +1611,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      */
     public void invalidateHeader() {
         if (mScrimView != null) {
-            mScrimView.invalidate();
+            mScrimView.invalidateDrawingController();
         }
     }
 

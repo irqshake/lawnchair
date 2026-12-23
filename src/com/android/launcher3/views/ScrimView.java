@@ -22,17 +22,21 @@ import static com.android.launcher3.util.SystemUiController.UI_STATE_SCRIM_VIEW;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
+import android.graphics.RenderNode;
 import android.graphics.drawable.ColorDrawable;
 import android.util.AttributeSet;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.Px;
 import androidx.core.graphics.ColorUtils;
 
 import com.android.launcher3.BaseActivity;
 import com.android.launcher3.Insettable;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.util.SystemUiController;
 
 import java.util.ArrayList;
@@ -47,9 +51,13 @@ public class ScrimView extends View implements Insettable {
     private SystemUiController mSystemUiController;
     private ScrimDrawingController mDrawingController;
     protected int mBackgroundColor;
+    private boolean mHasBackgroundColor;
     private boolean mIsVisible = true;
     private boolean mLastDispatchedOpaqueness;
     private float mHeaderScale = 1f;
+    @Nullable
+    private RenderNode mDrawingNode;
+    private boolean mDrawingNodeDirty = true;
 
     public ScrimView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -74,6 +82,10 @@ public class ScrimView extends View implements Insettable {
 
     @Override
     public void setBackgroundColor(int color) {
+        if (mHasBackgroundColor && mBackgroundColor == color) {
+            return;
+        }
+        mHasBackgroundColor = true;
         mBackgroundColor = color;
         updateSysUiColors();
         dispatchVisibilityListenersIfNeeded();
@@ -98,9 +110,52 @@ public class ScrimView extends View implements Insettable {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (mDrawingController != null) {
+        if (mDrawingController == null) {
+            return;
+        }
+        if (Utilities.ATLEAST_Q) {
+            drawCachedDrawingController(canvas);
+        } else {
             mDrawingController.drawOnScrimWithScale(canvas, mHeaderScale);
         }
+    }
+
+    private void drawCachedDrawingController(Canvas canvas) {
+        if (!canvas.isHardwareAccelerated()) {
+            mDrawingController.drawOnScrimWithScale(canvas, mHeaderScale);
+            return;
+        }
+        final int width = getWidth();
+        final int height = getHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        if (mDrawingNode == null) {
+            mDrawingNode = new RenderNode("ScrimViewDrawing");
+        }
+        if (mDrawingNodeDirty || !mDrawingNode.hasDisplayList()) {
+            mDrawingNode.setPosition(0, 0, width, height);
+            RecordingCanvas recordingCanvas = mDrawingNode.beginRecording(width, height);
+            try {
+                mDrawingController.drawOnScrimWithScale(recordingCanvas, mHeaderScale);
+            } finally {
+                mDrawingNode.endRecording();
+            }
+            mDrawingNodeDirty = false;
+        }
+        canvas.drawRenderNode(mDrawingNode);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        mDrawingNodeDirty = true;
+    }
+
+    /** Marks the output of the current {@link ScrimDrawingController} as stale. */
+    public void invalidateDrawingController() {
+        mDrawingNodeDirty = true;
+        invalidate();
     }
 
     /** Set scrim header's scale and bottom offset. */
@@ -108,7 +163,7 @@ public class ScrimView extends View implements Insettable {
         boolean hasChanged = mHeaderScale != scale;
         mHeaderScale = scale;
         if (hasChanged) {
-            invalidate();
+            invalidateDrawingController();
         }
     }
 
@@ -166,7 +221,7 @@ public class ScrimView extends View implements Insettable {
     public void setDrawingController(ScrimDrawingController drawingController) {
         if (mDrawingController != drawingController) {
             mDrawingController = drawingController;
-            invalidate();
+            invalidateDrawingController();
         }
     }
 

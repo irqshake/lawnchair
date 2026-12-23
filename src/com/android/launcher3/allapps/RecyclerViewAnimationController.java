@@ -90,6 +90,8 @@ public class RecyclerViewAnimationController {
         boolean appRowComplete = false;
         Integer top = null;
         AllAppsRecyclerView allAppsRecyclerView = getRecyclerView();
+        List<BaseAllAppsAdapter.AdapterItem> allAppsAdapters =
+                allAppsRecyclerView.getApps().getAdapterItems();
 
         for (int i = 0; i < allAppsRecyclerView.getChildCount(); i++) {
             View currentView = allAppsRecyclerView.getChildAt(i);
@@ -100,8 +102,6 @@ public class RecyclerViewAnimationController {
                 top = currentView.getTop();
             }
             int adapterPosition = allAppsRecyclerView.getChildAdapterPosition(currentView);
-            List<BaseAllAppsAdapter.AdapterItem> allAppsAdapters = allAppsRecyclerView.getApps()
-                    .getAdapterItems();
             if (adapterPosition < 0 || adapterPosition >= allAppsAdapters.size()) {
                 continue;
             }
@@ -125,7 +125,7 @@ public class RecyclerViewAnimationController {
 
             Drawable background = currentView.getBackground();
             if (background != null && currentView instanceof ViewGroup currentViewGroup) {
-                currentView.setAlpha(1f);
+                setViewAlpha(currentView, 1f);
                 // Apply content alpha to each child, since the view needs to be fully opaque for
                 // the background to show properly.
                 for (int j = 0; j < currentViewGroup.getChildCount(); j++) {
@@ -134,19 +134,18 @@ public class RecyclerViewAnimationController {
                 }
 
                 // Apply background alpha to the background drawable directly.
-                background.setAlpha((int) (255 * backgroundAlpha));
+                setDrawableAlpha(background, (int) (255 * backgroundAlpha));
             } else {
                 // Adjust content alpha based on start progress and stagger.
                 setViewAdjustedContentAlpha(currentView, numItemsAnimated, shouldAnimate);
 
                 // Apply background alpha to decorator if possible.
-                setAdjustedAdapterItemDecorationBackgroundAlpha(
-                        allAppsRecyclerView.getApps().getAdapterItems().get(adapterPosition),
+                setAdjustedAdapterItemDecorationBackgroundAlpha(adapterItemAtPosition,
                         numItemsAnimated);
 
                 // Apply background alpha to view's background (e.g. for Search Edu card).
                 if (background != null) {
-                    background.setAlpha((int) (255 * backgroundAlpha));
+                    setDrawableAlpha(background, (int) (255 * backgroundAlpha));
                 }
             }
 
@@ -157,7 +156,9 @@ public class RecyclerViewAnimationController {
                 numItemsAnimated++;
             }
             int scaledHeight = (int) (currentView.getHeight() * scaleY);
-            currentView.setScaleY(scaleY);
+            if (currentView.getScaleY() != scaleY) {
+                currentView.setScaleY(scaleY);
+            }
 
             // For rows with multiple elements, only count the height once and translate elements to
             // the same y position.
@@ -172,7 +173,9 @@ public class RecyclerViewAnimationController {
                     appRowHeight = scaledHeight;
                 }
             }
-            currentView.setY(y);
+            if (currentView.getY() != y) {
+                currentView.setY(y);
+            }
         }
         return totalHeight - appRowHeight;
     }
@@ -221,7 +224,7 @@ public class RecyclerViewAnimationController {
                 }
             }
             if (child.getBackground() != null) {
-                child.getBackground().setAlpha(255);
+                setDrawableAlpha(child.getBackground(), 255);
             }
         }
     }
@@ -284,7 +287,17 @@ public class RecyclerViewAnimationController {
 
     private void setViewAdjustedContentAlpha(View view, int numberOfItemsAnimated,
             boolean shouldAnimate) {
-        view.setAlpha(shouldAnimate ? getAdjustedContentAlpha(numberOfItemsAnimated) : 1f);
+        setViewAlpha(view, shouldAnimate ? getAdjustedContentAlpha(numberOfItemsAnimated) : 1f);
+    }
+
+    private static void setViewAlpha(View view, float alpha) {
+        if (view.getAlpha() != alpha) {
+            view.setAlpha(alpha);
+        }
+    }
+
+    private static void setDrawableAlpha(Drawable drawable, int alpha) {
+        drawable.setAlpha(alpha);
     }
 
     private void setAdjustedAdapterItemDecorationBackgroundAlpha(

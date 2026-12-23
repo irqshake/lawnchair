@@ -103,6 +103,8 @@ public class BaseDepthController {
 
     protected boolean mWaitingOnSurfaceValidity;
 
+    private final SurfaceControl.Transaction mTransaction = new SurfaceControl.Transaction();
+
     public BaseDepthController(Launcher activity) {
         mLauncher = activity;
         mMaxBlurRadius = activity.getResources().getInteger(R.integer.max_depth_blur_radius);
@@ -175,7 +177,11 @@ public class BaseDepthController {
                 ? 0
                 : (int) (blurAmount * mMaxBlurRadius);
 
-        SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()
+        AttachedSurfaceControl rootSurfaceControl = mLauncher.getRootView().getRootSurfaceControl();
+        if (rootSurfaceControl == null) {
+            return;
+        }
+        SurfaceControl.Transaction transaction = mTransaction
                 .setBackgroundBlurRadius(mSurface, mCurrentBlur)
                 .setOpaque(mSurface, isSurfaceOpaque);
 
@@ -191,10 +197,8 @@ public class BaseDepthController {
             mInEarlyWakeUp = false;
         }
 
-        AttachedSurfaceControl rootSurfaceControl = mLauncher.getRootView().getRootSurfaceControl();
-        if (rootSurfaceControl != null) {
-            rootSurfaceControl.applyTransactionOnDraw(transaction);
-        }
+        // applyTransactionOnDraw copies and clears the transaction, so it can be reused.
+        rootSurfaceControl.applyTransactionOnDraw(transaction);
     }
 
     private void setDepth(float depth) {

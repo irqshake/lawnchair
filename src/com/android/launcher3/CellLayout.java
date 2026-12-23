@@ -165,6 +165,7 @@ public class CellLayout extends ViewGroup {
     private int mGridColor = 0;
     protected float mSpringLoadedProgress = 0f;
     private float mScrollProgress = 0f;
+    private int mBackgroundAlpha = 0;
 
     // When a drag operation is in progress, holds the nearest cell to the touch point
     private final int[] mDragCell = new int[2];
@@ -267,7 +268,8 @@ public class CellLayout extends ViewGroup {
         Resources res = getResources();
 
         mBackground = DrawableTokens.BgCellLayout.resolve(getContext());
-        mBackground.setCallback(this);
+        // No callback is set: background alpha changes are applied during draw so that
+        // scroll updates do not invalidate the whole CellLayout.
         mBackground.setAlpha(0);
 
         mGridColor = ColorTokens.WorkspaceAccentColor.resolveColor(getContext());
@@ -369,7 +371,10 @@ public class CellLayout extends ViewGroup {
     }
 
     public void enableHardwareLayer(boolean hasLayer) {
-        mShortcutsAndWidgets.setLayerType(hasLayer ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, sPaint);
+        int layerType = hasLayer ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
+        if (mShortcutsAndWidgets.getLayerType() != layerType) {
+            mShortcutsAndWidgets.setLayerType(layerType, sPaint);
+        }
     }
 
     public boolean isHardwareLayerEnabled() {
@@ -481,7 +486,7 @@ public class CellLayout extends ViewGroup {
         // When we're small, we are either drawn normally or in the "accepts drops" state (during
         // a drag). However, we also drag the mini hover background *over* one of those two
         // backgrounds
-        if (mBackground.getAlpha() > 0) {
+        if (mBackgroundAlpha > 0) {
             mBackground.draw(canvas);
         }
 
@@ -581,7 +586,11 @@ public class CellLayout extends ViewGroup {
     }
 
     protected void updateBgAlpha() {
-        mBackground.setAlpha((int) (mSpringLoadedProgress * 255));
+        int alpha = (int) (mSpringLoadedProgress * 255);
+        if (mBackgroundAlpha != alpha) {
+            mBackgroundAlpha = alpha;
+            mBackground.setAlpha(alpha);
+        }
     }
 
     /**

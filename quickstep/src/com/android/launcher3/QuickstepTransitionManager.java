@@ -890,7 +890,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 // Build the frame's surface transaction directly to avoid allocating wrapper
                 // objects (SurfaceTransaction / SurfaceProperties) on every animation frame.
-                SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+                SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
 
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
@@ -1045,7 +1045,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 windowMatrix.postTranslate(centerX * (1f - scale),
                         centerY * (1f - scale) + mOffsetY.value);
 
-                SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+                SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
                     final SurfaceControl leash = target.leash;
@@ -1415,7 +1415,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 matrix.postScale(mAppWindowScale, mAppWindowScale, widgetBackgroundBounds.left,
                         widgetBackgroundBounds.top);
 
-                SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+                SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
                 float floatingViewAlpha = appTargetsAreTranslucent ? 1 - mPreviewAlpha.value : 1;
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
@@ -1686,7 +1686,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         unlockAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationStart(Animator animation) {
-                SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+                SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
                     SurfaceControl leash = target.leash;
@@ -1932,7 +1932,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
-                SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+                SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
                 for (int i = appTargets.length - 1; i >= 0; i--) {
                     RemoteAnimationTarget target = appTargets[i];
                     SurfaceControl leash = target.leash;
@@ -2022,7 +2022,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     : DECELERATE_1_7.getInterpolation(progress);
             final float scale = 1f + (endScale - 1f) * eased;
             final float alpha = 1f - progress;
-            SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+            SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
             for (int i = appTargets.length - 1; i >= 0; i--) {
                 RemoteAnimationTarget target = appTargets[i];
                 SurfaceControl leash = target.leash;
@@ -2708,7 +2708,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         @Override
         public void onUpdate(RectF currentRectF, float progress) {
-            SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+            SurfaceControl.Transaction transaction = mSurfaceApplier.obtainTransaction();
             for (int i = mAppTargets.length - 1; i >= 0; i--) {
                 RemoteAnimationTarget target = mAppTargets[i];
                 SurfaceControl leash = target.leash;

@@ -61,6 +61,7 @@ public class SectionDecorationHandler {
 
         mContext = context;
         mFillAlpha = fillAlpha;
+        mPaint.setAlpha(fillAlpha);
         mFocusColor = ContextCompat.getColor(context,
                 R.color.material_color_surface_bright); // UX recommended
         mFillColor = ContextCompat.getColor(context,
@@ -97,6 +98,9 @@ public class SectionDecorationHandler {
     }
 
     protected void setFillAlpha(int fillAlpha) {
+        if (mFillAlpha == fillAlpha) {
+            return;
+        }
         mFillAlpha = fillAlpha;
         mPaint.setAlpha(mFillAlpha);
     }

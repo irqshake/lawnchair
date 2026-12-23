@@ -305,17 +305,10 @@ public class AllAppsTransitionController
             mLauncher.getScrimView().setScrimHeaderScale(scaleProgress);
         }
 
-        AllAppsRecyclerView rv = mLauncher.getAppsView().getActiveRecyclerView();
-
-        // Disable view clipping from all apps' RecyclerView up to all apps view during
-        // scale
-        // animation, and vice versa. The goal is to display extra roll(s) app icons
-        // (rendered in
-        // {@link AppsGridLayoutManager#calculateExtraLayoutSpace}) during scale
-        // animation.
         boolean hasScaleEffect = scaleProgress < 1f;
         if (hasScaleEffect != mHasScaleEffect) {
             mHasScaleEffect = hasScaleEffect;
+            AllAppsRecyclerView rv = mLauncher.getAppsView().getActiveRecyclerView();
             if (mHasScaleEffect) {
                 modifyAttributesOnViewTree(rv, mLauncher.getAppsView(),
                         CLIP_CHILDREN_FALSE_MODIFIER);

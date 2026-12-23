@@ -20,14 +20,13 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
-import android.view.ViewOutlineProvider
 import androidx.annotation.ColorInt
 import com.android.launcher3.Utilities
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.BackgroundOnly
@@ -61,6 +60,7 @@ class TaskThumbnailView : View {
     private var inheritedScale: Float = 1f
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val clipPath = Path()
     private val _measuredBounds = Rect()
     private val measuredBounds: Rect
         get() {
@@ -87,30 +87,36 @@ class TaskThumbnailView : View {
                 invalidate()
             }
         }
-        MainScope().launch { viewModel.recentsFullscreenProgress.collect { invalidateOutline() } }
+        MainScope().launch { viewModel.recentsFullscreenProgress.collect { invalidate() } }
         MainScope().launch {
             viewModel.inheritedScale.collect { viewModelInheritedScale ->
                 inheritedScale = viewModelInheritedScale
-                invalidateOutline()
+                invalidate()
             }
         }
-
-        clipToOutline = true
-        outlineProvider =
-            object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(measuredBounds, getCurrentCornerRadius())
-                }
-            }
     }
 
     override fun onDraw(canvas: Canvas) {
+        val radius = getCurrentCornerRadius()
+        val saveCount = canvas.save()
+        clipPath.reset()
+        clipPath.addRoundRect(
+            0f,
+            0f,
+            measuredWidth.toFloat(),
+            measuredHeight.toFloat(),
+            radius,
+            radius,
+            Path.Direction.CW,
+        )
+        canvas.clipPath(clipPath)
         when (val uiStateVal = uiState) {
             is Uninitialized -> drawBackgroundOnly(canvas, Color.BLACK)
             is LiveTile -> drawTransparentUiState(canvas)
             is Snapshot -> drawSnapshotState(canvas, uiStateVal)
             is BackgroundOnly -> drawBackgroundOnly(canvas, uiStateVal.backgroundColor)
         }
+        canvas.restoreToCount(saveCount)
     }
 
     private fun drawBackgroundOnly(canvas: Canvas, @ColorInt backgroundColor: Int) {
@@ -123,7 +129,7 @@ class TaskThumbnailView : View {
 
         cornerRadius = TaskCornerRadius.get(context)
         fullscreenCornerRadius = QuickStepContract.getWindowCornerRadius(context)
-        invalidateOutline()
+        invalidate()
     }
 
     private fun drawTransparentUiState(canvas: Canvas) {

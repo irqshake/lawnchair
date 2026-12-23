@@ -93,7 +93,10 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         public void setValue(PageIndicatorDots obj, float pos) {
             obj.mCurrentPosition = pos;
             obj.invalidate();
-            obj.invalidateOutline();
+            // The outline follows the active dot; only refresh it once the animation settles.
+            if (obj.mAnimator == null) {
+                obj.invalidateOutline();
+            }
         }
     };
 
@@ -289,6 +292,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         mFinalPosition = position;
         if (Math.abs(mCurrentPosition - mFinalPosition) < SHIFT_THRESHOLD) {
             mCurrentPosition = mFinalPosition;
+            invalidate();
+            invalidateOutline();
         }
         if (mAnimator == null && Float.compare(mCurrentPosition, mFinalPosition) != 0) {
             float positionForThisAnim = mCurrentPosition > mFinalPosition ? mCurrentPosition - SHIFT_PER_ANIMATION

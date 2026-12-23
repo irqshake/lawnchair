@@ -38,8 +38,13 @@ jobs:
           fi
       - name: Build release APK
         run: ./gradlew assembleLawnWithQuickstepGithubRelease
+      - name: Rename APK with workflow run number
+        run: |
+          apk=$(find build/outputs/apk -name '*.apk' -print -quit)
+          test -n "$apk"
+          mv "$apk" "${apk%.apk}-${GITHUB_RUN_NUMBER}.apk"
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
-          name: Release APK
+          name: Release APK ${{ github.run_number }}
           path: build/outputs/apk/**/*.apk

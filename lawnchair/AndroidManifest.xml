@@ -52,6 +52,12 @@
         android:name="${packageName}.permission.HOTSEAT_EDU"
         tools:node="remove" />
 
+    <queries>
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
+    </queries>
+
     <application>
         <meta-data
             android:name="preloaded_fonts"

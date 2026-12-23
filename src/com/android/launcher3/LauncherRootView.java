@@ -18,22 +18,16 @@ package com.android.launcher3;
 
 import static com.android.launcher3.config.FeatureFlags.SEPARATE_RECENTS_ACTIVITY;
 
-import android.app.WallpaperManager;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.view.View;
 import android.view.ViewDebug;
 import android.view.WindowInsets;
 
 import com.android.launcher3.graphics.SysUiScrim;
 import com.android.launcher3.statemanager.StatefulActivity;
-import com.hoko.blur.HokoBlur;
 import com.android.launcher3.util.window.WindowManagerProxy;
 
 import java.util.Collections;
@@ -41,9 +35,8 @@ import java.util.List;
 
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
-import app.lawnchair.util.FileAccessManager;
-import app.lawnchair.util.FileAccessState;
 import app.lawnchair.util.PreferenceCache;
+import app.lawnchair.wallpaper.WallpaperBlurController;
 
 public class LauncherRootView extends InsettableFrameLayout {
 
@@ -62,72 +55,25 @@ public class LauncherRootView extends InsettableFrameLayout {
 
     private final SysUiScrim mSysUiScrim;
     private final boolean mEnableTaskbarOnPhone;
-
-    private final PreferenceManager pref;
+    private final WallpaperBlurController mWallpaperBlurController;
 
     public LauncherRootView(Context context, AttributeSet attrs) {
         super(context, attrs);
         mActivity = StatefulActivity.fromContext(context);
         mSysUiScrim = new SysUiScrim(this);
 
-        pref = PreferenceManager.getInstance(context);
+        PreferenceManager pref = PreferenceManager.getInstance(context);
         PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
-        
+
         mEnableTaskbarOnPhone = PreferenceCache.get(prefs2.getEnableTaskbarOnPhone());
 
-        FileAccessManager fileAccessManager = FileAccessManager.getInstance(context);
-        FileAccessState wallpaperAccessState = fileAccessManager.getWallpaperAccessState().getValue();
-        if (pref.getEnableWallpaperBlur().get() && wallpaperAccessState != FileAccessState.Denied.INSTANCE) {
-            setUpBlur(context);
-        }
+        mWallpaperBlurController = new WallpaperBlurController(context, this, pref);
+        var display = mActivity.getDeviceProfile();
+        mWallpaperBlurController.setViewport(display.widthPx, display.heightPx);
     }
 
-    private void setUpBlur(Context context) {
-        var display = mActivity.getDeviceProfile();
-        int width = display.widthPx;
-        int height = display.heightPx;
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-
-        // Blur a downscaled copy and let BitmapDrawable scale it back up. This
-        // cuts the memory and GPU work by roughly the square of the scale.
-        int scale = Math.max(1, Math.max(width, height) / 720);
-        int blurWidth = Math.max(1, width / scale);
-        int blurHeight = Math.max(1, height / scale);
-
-        WallpaperManager wallpaperManager = WallpaperManager.getInstance(context);
-        Drawable wallpaper = wallpaperManager.getDrawable();
-        if (wallpaper == null) {
-            return;
-        }
-
-        Bitmap originalBitmap = Bitmap.createBitmap(blurWidth, blurHeight, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(originalBitmap);
-        wallpaper.setBounds(0, 0, blurWidth, blurHeight);
-        wallpaper.draw(canvas);
-
-        Paint paint = new Paint();
-        paint.setColor(Color.WHITE);
-        paint.setAlpha((int) (0.2 * 255));
-        canvas.drawRect(0, 0, blurWidth, blurHeight, paint);
-
-        Bitmap blurredBitmap;
-        try {
-            blurredBitmap = HokoBlur.with(context)
-                    .forceCopy(true)
-                    .scheme(HokoBlur.SCHEME_OPENGL)
-                    .sampleFactor(1.0f)
-                    .radius(pref.getWallpaperBlur().get())
-                    .blur(originalBitmap);
-        } finally {
-            originalBitmap.recycle();
-        }
-
-        if (blurredBitmap == null || blurredBitmap.isRecycled()) {
-            return;
-        }
-        setBackground(new BitmapDrawable(getContext().getResources(), blurredBitmap));
+    public void refreshWallpaperBlur() {
+        mWallpaperBlurController.refresh();
     }
 
     private void handleSystemWindowInsets(Rect insets) {
@@ -172,6 +118,24 @@ public class LauncherRootView extends InsettableFrameLayout {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mWallpaperBlurController.onAttached();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mWallpaperBlurController.onDetached();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        mWallpaperBlurController.setViewport(w, h);
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         if (mWindowStateListener != null) {
@@ -182,6 +146,7 @@ public class LauncherRootView extends InsettableFrameLayout {
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        mWallpaperBlurController.onVisibilityChanged(visibility == View.VISIBLE);
         if (mWindowStateListener != null) {
             mWindowStateListener.onWindowVisibilityChanged(visibility);
         }

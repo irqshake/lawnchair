@@ -583,6 +583,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onResume() {
         super.onResume()
+        rootView.refreshWallpaperBlur()
         restartIfPending()
 
         dragLayer.viewTreeObserver.addOnDrawListener(

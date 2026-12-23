@@ -47,7 +47,9 @@ internal class BlurredWallpaperCache(private val context: Context) {
             return null
         }
         return try {
-            BitmapFactory.decodeFile(file.absolutePath)
+            BitmapFactory.decodeFile(file.absolutePath)?.also {
+                file.setLastModified(System.currentTimeMillis())
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to decode blurred wallpaper cache", t)
             null
@@ -130,15 +132,31 @@ internal class BlurredWallpaperCache(private val context: Context) {
                 }
             }
             replaceFile(temp, target)
-            cacheDir.listFiles()?.forEach { file ->
-                if (file != target) {
-                    file.delete()
-                }
-            }
+            target.setLastModified(System.currentTimeMillis())
+            pruneCache(target)
         } finally {
             if (temp.exists()) {
                 temp.delete()
             }
+        }
+    }
+
+    private fun pruneCache(keep: File) {
+        val files = cacheDir.listFiles()?.toMutableList() ?: return
+        files.forEach { file ->
+            if (file.name.endsWith(".tmp")) {
+                file.delete()
+            }
+        }
+        val cachedFiles = files
+            .filter { it.isFile && !it.name.endsWith(".tmp") && it != keep }
+            .sortedBy { it.lastModified() }
+        val maxOtherFiles = (MAX_CACHE_FILES - 1).coerceAtLeast(0)
+        if (cachedFiles.size <= maxOtherFiles) {
+            return
+        }
+        cachedFiles.take(cachedFiles.size - maxOtherFiles).forEach { file ->
+            file.delete()
         }
     }
 
@@ -164,6 +182,7 @@ internal class BlurredWallpaperCache(private val context: Context) {
 
     companion object {
         private const val TAG = "BlurredWallpaperCache"
-        private const val CACHE_VERSION = "v2"
+        private const val CACHE_VERSION = "v3"
+        private const val MAX_CACHE_FILES = 6
     }
 }

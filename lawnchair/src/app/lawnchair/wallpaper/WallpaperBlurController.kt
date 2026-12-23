@@ -19,15 +19,18 @@ package app.lawnchair.wallpaper
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
 import android.util.Log
-import android.view.Gravity
 import android.view.View
 import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
+import com.android.launcher3.LauncherAppState
+import com.android.launcher3.uioverrides.states.AllAppsState
+import com.android.launcher3.uioverrides.states.OverviewState
+import com.android.quickstep.RecentsActivity
 import java.util.concurrent.Executors
+import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +42,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Applies the pre-blurred system wallpaper to the launcher root view and keeps the cached copy in
- * sync with wallpaper changes.
+ * sync with wallpaper and surface changes.
  */
 class WallpaperBlurController(
     context: Context,
@@ -47,7 +50,14 @@ class WallpaperBlurController(
     private val prefs: PreferenceManager,
 ) {
 
+    private enum class BlurSurface {
+        HOME,
+        APP_DRAWER,
+        RECENTS,
+    }
+
     private val appContext = context.applicationContext
+    private val isRecentsActivity = context is RecentsActivity
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val wallpaperManager = WallpaperManager.getInstance(appContext)
     private val wallpaperManagerCompat = WallpaperManagerCompat.INSTANCE.get(appContext)
@@ -71,12 +81,29 @@ class WallpaperBlurController(
     }
 
     private var listenerRegistered = false
+    private var currentSurface = if (isRecentsActivity) {
+        BlurSurface.RECENTS
+    } else {
+        BlurSurface.HOME
+    }
     private var viewportWidth = 0
     private var viewportHeight = 0
+    private var parallaxOffset = 0f
     private var appliedKey: String? = null
     private var pendingKey: String? = null
     private var pendingJob: Job? = null
     private var requestId = 0L
+
+    fun onActivityStateChanged(state: Any?) {
+        val surface = resolveSurface(state)
+        if (surface == currentSurface) {
+            return
+        }
+        currentSurface = surface
+        if (view.windowVisibility == View.VISIBLE) {
+            refresh()
+        }
+    }
 
     fun setViewport(width: Int, height: Int) {
         if (width <= 0 || height <= 0) {
@@ -90,11 +117,28 @@ class WallpaperBlurController(
         refresh()
     }
 
+    fun setParallaxOffset(offset: Float) {
+        val clampedOffset = if (offset.isFinite()) {
+            offset.coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        if (parallaxOffset == clampedOffset) {
+            return
+        }
+        parallaxOffset = clampedOffset
+        (view.background as? ParallaxBitmapDrawable)?.setParallaxOffset(clampedOffset)
+    }
+
     fun onAttached() {
         if (!listenerRegistered) {
             wallpaperManagerCompat.addOnChangeListener(wallpaperChangeListener)
             prefs.enableWallpaperBlur.addListener(preferenceChangeListener)
             prefs.wallpaperBlur.addListener(preferenceChangeListener)
+            prefs.enableAppDrawerBlur.addListener(preferenceChangeListener)
+            prefs.appDrawerBlur.addListener(preferenceChangeListener)
+            prefs.enableRecentsBlur.addListener(preferenceChangeListener)
+            prefs.recentsBlur.addListener(preferenceChangeListener)
             listenerRegistered = true
         }
         refresh()
@@ -105,6 +149,10 @@ class WallpaperBlurController(
             wallpaperManagerCompat.removeOnChangeListener(wallpaperChangeListener)
             prefs.enableWallpaperBlur.removeListener(preferenceChangeListener)
             prefs.wallpaperBlur.removeListener(preferenceChangeListener)
+            prefs.enableAppDrawerBlur.removeListener(preferenceChangeListener)
+            prefs.appDrawerBlur.removeListener(preferenceChangeListener)
+            prefs.enableRecentsBlur.removeListener(preferenceChangeListener)
+            prefs.recentsBlur.removeListener(preferenceChangeListener)
             listenerRegistered = false
         }
         cancelPending()
@@ -117,7 +165,8 @@ class WallpaperBlurController(
     }
 
     fun refresh() {
-        if (!prefs.enableWallpaperBlur.get()) {
+        val surface = currentSurface
+        if (!isBlurEnabled(surface)) {
             cancelPending()
             clearBackground()
             return
@@ -147,10 +196,12 @@ class WallpaperBlurController(
             Log.w(TAG, "Failed to read wallpaper id", t)
             return
         }
-        val radius = prefs.wallpaperBlur.get()
-        val key = cache.buildKey(wallpaperId, viewportWidth, viewportHeight, radius)
+        val radius = blurRadius(surface)
+        val bitmapWidth = max(viewportWidth, defaultWallpaperWidth())
+        val bitmapHeight = viewportHeight
+        val key = cache.buildKey(wallpaperId, bitmapWidth, bitmapHeight, radius)
 
-        if (key == appliedKey && view.background != null) {
+        if (key == appliedKey && view.background is ParallaxBitmapDrawable) {
             return
         }
         if (key == pendingKey && pendingJob?.isActive == true) {
@@ -164,8 +215,6 @@ class WallpaperBlurController(
 
         pendingKey = key
         val request = ++requestId
-        val width = viewportWidth
-        val height = viewportHeight
         pendingJob = scope.launch {
             try {
                 var bitmap = withContext(Dispatchers.IO) { cache.load(key) }
@@ -178,7 +227,13 @@ class WallpaperBlurController(
                         if (wallpaperManager.wallpaperInfo != null) {
                             null
                         } else {
-                            cache.generateAndSave(key, width, height, radius, wallpaperManager)
+                            cache.generateAndSave(
+                                key,
+                                bitmapWidth,
+                                bitmapHeight,
+                                radius,
+                                wallpaperManager,
+                            )
                         }
                     }
                 }
@@ -202,17 +257,49 @@ class WallpaperBlurController(
         }
     }
 
-    private fun applyBitmap(key: String, bitmap: Bitmap) {
-        val drawable = BitmapDrawable(view.resources, bitmap).apply {
-            gravity = Gravity.FILL
+    private fun resolveSurface(state: Any?): BlurSurface = when {
+        isRecentsActivity -> BlurSurface.RECENTS
+        state is AllAppsState -> BlurSurface.APP_DRAWER
+        state is OverviewState -> BlurSurface.RECENTS
+        else -> BlurSurface.HOME
+    }
+
+    private fun isBlurEnabled(surface: BlurSurface): Boolean = when (surface) {
+        BlurSurface.HOME -> prefs.enableWallpaperBlur.get()
+        BlurSurface.APP_DRAWER -> prefs.enableAppDrawerBlur.get()
+        BlurSurface.RECENTS -> prefs.enableRecentsBlur.get()
+    }
+
+    private fun blurRadius(surface: BlurSurface): Int = when (surface) {
+        BlurSurface.HOME -> prefs.wallpaperBlur.get()
+        BlurSurface.APP_DRAWER -> prefs.appDrawerBlur.get()
+        BlurSurface.RECENTS -> prefs.recentsBlur.get()
+    }
+
+    private fun defaultWallpaperWidth(): Int {
+        return try {
+            LauncherAppState.getIDP(appContext).defaultWallpaperSize?.x ?: viewportWidth
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to read default wallpaper size", t)
+            viewportWidth
         }
+    }
+
+    private fun applyBitmap(key: String, bitmap: Bitmap) {
+        val drawable = ParallaxBitmapDrawable(bitmap).apply {
+            setParallaxOffset(parallaxOffset)
+        }
+        val oldBackground = view.background
         view.background = drawable
+        (oldBackground as? ParallaxBitmapDrawable)?.recycleBitmap()
         appliedKey = key
     }
 
     private fun clearBackground() {
-        if (appliedKey != null) {
+        if (appliedKey != null || view.background is ParallaxBitmapDrawable) {
+            val oldBackground = view.background
             view.background = null
+            (oldBackground as? ParallaxBitmapDrawable)?.recycleBitmap()
         }
         appliedKey = null
     }

@@ -1470,8 +1470,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         updatePageAlphaValues();
         updatePageScrollValues();
+        updateWallpaperBlurParallax();
         if (mChildrenLayersEnabled) {
             enableHwLayersOnVisiblePages();
+        }
+    }
+
+    private void updateWallpaperBlurParallax() {
+        LauncherRootView rootView = mLauncher.getRootView();
+        if (rootView != null) {
+            rootView.setWallpaperBlurParallax(
+                    mWallpaperOffset.wallpaperOffsetForScroll(getScrollX()));
         }
     }
 
@@ -1580,6 +1589,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public void computeScroll() {
         super.computeScroll();
         mWallpaperOffset.syncWithScroll();
+        updateWallpaperBlurParallax();
     }
 
     @Override
@@ -1648,6 +1658,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
         super.onLayout(changed, left, top, right, bottom);
         updatePageAlphaValues();
+        updateWallpaperBlurParallax();
     }
 
     @Override

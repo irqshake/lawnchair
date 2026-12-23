@@ -26,7 +26,9 @@ import android.view.View;
 import android.view.ViewDebug;
 import android.view.WindowInsets;
 
+import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.graphics.SysUiScrim;
+import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.statemanager.StatefulActivity;
 import com.android.launcher3.util.window.WindowManagerProxy;
 
@@ -56,6 +58,7 @@ public class LauncherRootView extends InsettableFrameLayout {
     private final SysUiScrim mSysUiScrim;
     private final boolean mEnableTaskbarOnPhone;
     private final WallpaperBlurController mWallpaperBlurController;
+    private final StateManager.StateListener mStateListener;
 
     public LauncherRootView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -68,12 +71,27 @@ public class LauncherRootView extends InsettableFrameLayout {
         mEnableTaskbarOnPhone = PreferenceCache.get(prefs2.getEnableTaskbarOnPhone());
 
         mWallpaperBlurController = new WallpaperBlurController(context, this, pref);
-        var display = mActivity.getDeviceProfile();
+        mStateListener = new StateManager.StateListener() {
+            @Override
+            public void onStateTransitionStart(Object toState) {
+                mWallpaperBlurController.onActivityStateChanged(toState);
+            }
+
+            @Override
+            public void onStateTransitionComplete(Object finalState) {
+                mWallpaperBlurController.onActivityStateChanged(finalState);
+            }
+        };
+        DeviceProfile display = mActivity.getDeviceProfile();
         mWallpaperBlurController.setViewport(display.widthPx, display.heightPx);
     }
 
     public void refreshWallpaperBlur() {
         mWallpaperBlurController.refresh();
+    }
+
+    public void setWallpaperBlurParallax(float offset) {
+        mWallpaperBlurController.setParallaxOffset(offset);
     }
 
     private void handleSystemWindowInsets(Rect insets) {
@@ -120,11 +138,20 @@ public class LauncherRootView extends InsettableFrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        StateManager stateManager = mActivity.getStateManager();
+        if (stateManager != null) {
+            stateManager.addStateListener(mStateListener);
+            mWallpaperBlurController.onActivityStateChanged(stateManager.getState());
+        }
         mWallpaperBlurController.onAttached();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        StateManager stateManager = mActivity.getStateManager();
+        if (stateManager != null) {
+            stateManager.removeStateListener(mStateListener);
+        }
         mWallpaperBlurController.onDetached();
         super.onDetachedFromWindow();
     }

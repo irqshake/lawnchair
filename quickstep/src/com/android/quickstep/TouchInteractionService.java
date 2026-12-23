@@ -60,12 +60,14 @@ import static com.android.wm.shell.sysui.ShellSharedConstants.KEY_EXTRA_SHELL_SP
 import static com.android.wm.shell.sysui.ShellSharedConstants.KEY_EXTRA_SHELL_STARTING_WINDOW;
 
 import android.app.PendingIntent;
+import android.app.RemoteAction;
 import android.app.Service;
 import android.content.IIntentReceiver;
 import android.content.IIntentSender;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Region;
+import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -78,6 +80,7 @@ import android.view.Choreographer;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityManager;
 
 import androidx.annotation.BinderThread;
 import androidx.annotation.NonNull;
@@ -89,6 +92,8 @@ import com.android.launcher3.BaseDraggingActivity;
 import com.android.launcher3.ConstantItem;
 import com.android.launcher3.EncryptionType;
 import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.provider.RestoreDbTask;
@@ -124,6 +129,7 @@ import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.ActiveGestureLog.CompoundString;
 import com.android.quickstep.util.AssistStateManager;
 import com.android.quickstep.util.AssistUtils;
+import com.android.quickstep.util.SystemActionConstants;
 import com.android.quickstep.views.RecentsViewContainer;
 import com.android.systemui.shared.recents.IOverviewProxy;
 import com.android.systemui.shared.recents.ISystemUiProxy;
@@ -298,7 +304,8 @@ public class TouchInteractionService extends Service {
         @Override
         public void onAssistantOverrideInvoked(int invocationType) {
             executeForTouchInteractionService(tis -> {
-                if (!AssistUtils.newInstance(tis).tryStartAssistOverride(invocationType)) {
+                if (!AssistUtils.newInstance(tis).tryStartAssistOverride(
+                        tis.getApplicationContext(), invocationType, tis.mDeviceState)) {
                     Log.w(TAG, "Failed to invoke Assist override");
                 }
             });
@@ -602,6 +609,57 @@ public class TouchInteractionService extends Service {
         sConnected = true;
 
         ScreenOnTracker.INSTANCE.get(this).addListener(mScreenOnListener);
+        registerSearchScreenSystemAction(getApplicationContext());
+    }
+
+    private void registerSearchScreenSystemAction(Context context) {
+        if (!Utilities.ATLEAST_S || !Utilities.isCircleToSearchSupport(context)) {
+            return;
+        }
+        AccessibilityManager accessibilityManager =
+                context.getSystemService(AccessibilityManager.class);
+        if (accessibilityManager == null) {
+            return;
+        }
+        PendingIntent searchScreenPendingIntent = new PendingIntent(new IIntentSender.Stub() {
+            @Override
+            public void send(int code, Intent intent, String resolvedType,
+                    IBinder allowlistToken, IIntentReceiver finishedReceiver,
+                    String requiredPermission, Bundle options) {
+                UI_HELPER_EXECUTOR.getHandler().postDelayed(() -> {
+                    if (mDeviceState == null) {
+                        return;
+                    }
+                    CircleToSearchAPI.startCts(context, 9, mDeviceState);
+                }, 200L);
+            }
+        });
+        String title = context.getString(R.string.search_screen_a11y_title);
+        RemoteAction remoteAction = new RemoteAction(
+                Icon.createWithResource(context, R.drawable.ic_menu_search),
+                title, title, searchScreenPendingIntent);
+        try {
+            accessibilityManager.registerSystemAction(remoteAction,
+                    SystemActionConstants.SYSTEM_ACTION_ID_SEARCH_SCREEN);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to register search screen system action", e);
+        }
+    }
+
+    private void unregisterSearchScreenSystemAction(Context context) {
+        if (!Utilities.ATLEAST_S || !Utilities.isCircleToSearchSupport(context)) {
+            return;
+        }
+        AccessibilityManager accessibilityManager =
+                context.getSystemService(AccessibilityManager.class);
+        if (accessibilityManager != null) {
+            try {
+                accessibilityManager.unregisterSystemAction(
+                        SystemActionConstants.SYSTEM_ACTION_ID_SEARCH_SCREEN);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to unregister search screen system action", e);
+            }
+        }
     }
 
     private void disposeEventHandlers(String reason) {
@@ -754,6 +812,7 @@ public class TouchInteractionService extends Service {
         sConnected = false;
 
         ScreenOnTracker.INSTANCE.get(this).removeListener(mScreenOnListener);
+        unregisterSearchScreenSystemAction(getApplicationContext());
         super.onDestroy();
     }
 

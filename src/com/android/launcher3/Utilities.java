@@ -157,6 +157,9 @@ public final class Utilities {
     @ChecksSdkIntAtLeast(api = VERSION_CODES.VANILLA_ICE_CREAM, codename = "V")
     public static final boolean ATLEAST_V = Build.VERSION.SDK_INT >= VERSION_CODES.VANILLA_ICE_CREAM;
 
+    public static final String FEATURE_CTS_SUPPORT = "com.google.android.feature.CONTEXTUAL_SEARCH";
+    public static final String SECURE_CONTEXTUAL_SEARCH_ENABLED = "search_all_entrypoints_enabled";
+
     /**
      * Set on a motion event dispatched from the nav bar. See
      * {@link MotionEvent#setEdgeFlags(int)}.
@@ -263,6 +266,10 @@ public final class Utilities {
 
     public static boolean isPropertyEnabled(String propertyName) {
         return Log.isLoggable(propertyName, Log.VERBOSE);
+    }
+
+    public static boolean isCircleToSearchSupport(Context context) {
+        return ATLEAST_V && context.getPackageManager().hasSystemFeature(FEATURE_CTS_SUPPORT);
     }
 
     public static boolean showStyleWallpapers(Context context) {

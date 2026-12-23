@@ -299,7 +299,8 @@ public class SystemUiProxy implements ISystemUiProxy, NavHandle, SafeCloseable {
         setUnfoldAnimationListener(mUnfoldAnimationListener);
         setDesktopTaskListener(mDesktopTaskListener);
         setAssistantOverridesRequested(
-                AssistUtils.newInstance(mContext).getSysUiAssistOverrideInvocationTypes());
+                AssistUtils.newInstance(mContext)
+                        .getSysUiAssistOverrideInvocationTypes(mContext));
         mStateChangeCallbacks.forEach(Runnable::run);
 
         if (mUnfoldTransitionProvider != null) {

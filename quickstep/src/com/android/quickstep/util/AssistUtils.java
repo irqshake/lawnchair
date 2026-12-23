@@ -19,9 +19,13 @@ import android.content.Context;
 
 import com.android.launcher3.R;
 import com.android.launcher3.util.ResourceBasedOverride;
+import com.android.quickstep.CircleToSearchAPI;
+import com.android.quickstep.RecentsAnimationDeviceState;
 
 /** Utilities to work with Assistant functionality. */
 public class AssistUtils implements ResourceBasedOverride {
+
+    private static final int INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS = 5;
 
     public AssistUtils() {}
 
@@ -31,7 +35,10 @@ public class AssistUtils implements ResourceBasedOverride {
     }
 
     /** @return Array of AssistUtils.INVOCATION_TYPE_* that we want to handle instead of SysUI. */
-    public int[] getSysUiAssistOverrideInvocationTypes() {
+    public int[] getSysUiAssistOverrideInvocationTypes(Context context) {
+        if (CircleToSearchAPI.isCtsEnable(context)) {
+            return new int[]{INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS};
+        }
         return new int[0];
     }
 
@@ -39,7 +46,11 @@ public class AssistUtils implements ResourceBasedOverride {
      * @return {@code true} if the override was handled, i.e. an assist surface was shown or the
      * request should be ignored. {@code false} means the caller should start assist another way.
      */
-    public boolean tryStartAssistOverride(int invocationType) {
+    public boolean tryStartAssistOverride(Context context, int invocationType,
+            RecentsAnimationDeviceState deviceState) {
+        if (invocationType == INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS && deviceState != null) {
+            return CircleToSearchAPI.startCts(context, 2, deviceState);
+        }
         return false;
     }
 }

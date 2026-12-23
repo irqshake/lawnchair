@@ -87,6 +87,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.LocusId;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.graphics.BlendMode;
 import android.graphics.Canvas;
@@ -99,9 +100,12 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.VibrationEffect;
+import android.provider.Settings;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -199,6 +203,7 @@ import com.android.quickstep.recents.viewmodel.RecentsViewData;
 import com.android.quickstep.util.ActiveGestureErrorDetector;
 import com.android.quickstep.util.ActiveGestureLog;
 import com.android.quickstep.util.AnimUtils;
+import com.android.quickstep.util.AssistUtils;
 import com.android.quickstep.util.DesktopTask;
 import com.android.quickstep.util.GroupTask;
 import com.android.quickstep.util.LayoutUtils;
@@ -806,6 +811,9 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
 
     private int mOffsetMidpointIndexOverride = INVALID_PAGE;
 
+    @Nullable
+    private CircleToSearchEnableObserver mCircleToSearchEnableObserver;
+
     public RecentsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr,
             BaseContainerInterface sizeStrategy) {
         super(context, attrs, defStyleAttr);
@@ -1160,6 +1168,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         if (FeatureFlags.enableSplitContextually()) {
             mSplitSelectStateController.registerSplitListener(mSplitSelectionListener);
         }
+        registerCircleToSearchEnableObserver();
     }
 
     @Override
@@ -1181,7 +1190,55 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         if (FeatureFlags.enableSplitContextually()) {
             mSplitSelectStateController.unregisterSplitListener(mSplitSelectionListener);
         }
+        unregisterCircleToSearchEnableObserver();
         reset();
+    }
+
+    private void registerCircleToSearchEnableObserver() {
+        if (mCircleToSearchEnableObserver != null
+                || !Utilities.isCircleToSearchSupport(getContext())) {
+            return;
+        }
+        mCircleToSearchEnableObserver = new CircleToSearchEnableObserver(
+                getContext(), new Handler(Looper.getMainLooper()));
+        try {
+            getContext().getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(Utilities.SECURE_CONTEXTUAL_SEARCH_ENABLED),
+                    false, mCircleToSearchEnableObserver);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to register Circle to Search observer", e);
+            mCircleToSearchEnableObserver = null;
+        }
+    }
+
+    private void unregisterCircleToSearchEnableObserver() {
+        if (mCircleToSearchEnableObserver == null) {
+            return;
+        }
+        try {
+            getContext().getContentResolver().unregisterContentObserver(
+                    mCircleToSearchEnableObserver);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to unregister Circle to Search observer", e);
+        } finally {
+            mCircleToSearchEnableObserver = null;
+        }
+    }
+
+    private static class CircleToSearchEnableObserver extends ContentObserver {
+        private final Context mContext;
+
+        CircleToSearchEnableObserver(Context context, Handler handler) {
+            super(handler);
+            mContext = context.getApplicationContext();
+        }
+
+        @Override
+        public void onChange(boolean selfChange) {
+            SystemUiProxy.INSTANCE.get(mContext).setAssistantOverridesRequested(
+                    AssistUtils.newInstance(mContext)
+                            .getSysUiAssistOverrideInvocationTypes(mContext));
+        }
     }
 
     @Override

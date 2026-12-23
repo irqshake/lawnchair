@@ -48,6 +48,8 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
     private static final boolean DEBUG_NAV_HANDLE = Utilities.isPropertyEnabled(
             NAV_HANDLE_LONG_PRESS);
 
+    private final Context mContext;
+    private final RecentsAnimationDeviceState mDeviceState;
     private final NavHandleLongPressHandler mNavHandleLongPressHandler;
     private final float mNavHandleWidth;
     private final float mScreenWidth;
@@ -71,6 +73,8 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
             InputMonitorCompat inputMonitor, RecentsAnimationDeviceState deviceState,
             NavHandle navHandle, GestureState gestureState) {
         super(delegate, inputMonitor);
+        mContext = context.getApplicationContext();
+        mDeviceState = deviceState;
         mScreenWidth = DisplayController.INSTANCE.get(context).getInfo().currentSize.x;
         mDeepPressEnabled = DeviceConfigWrapper.get().getEnableLpnhDeepPress();
         int twoStageMultiplier = DeviceConfigWrapper.get().getTwoStageMultiplier();
@@ -206,7 +210,8 @@ public class NavHandleLongPressInputConsumer extends DelegateInputConsumer {
                 mNavHandle.isNavHandleStashedTaskbar() ? LAUNCHER_LONG_PRESS_STASHED_TASKBAR
                         : LAUNCHER_LONG_PRESS_NAVBAR);
 
-        Runnable longPressRunnable = mNavHandleLongPressHandler.getLongPressRunnable(mNavHandle);
+        Runnable longPressRunnable = mNavHandleLongPressHandler.getLongPressRunnable(
+                mNavHandle, mContext, mDeviceState);
         if (longPressRunnable == null) {
             return;
         }

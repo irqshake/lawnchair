@@ -22,7 +22,9 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.R;
 import com.android.launcher3.util.ResourceBasedOverride;
+import com.android.quickstep.CircleToSearchAPI;
 import com.android.quickstep.NavHandle;
+import com.android.quickstep.RecentsAnimationDeviceState;
 
 /**
  * Class for extending nav handle long press behavior
@@ -45,9 +47,12 @@ public class NavHandleLongPressHandler implements ResourceBasedOverride {
      * since pilfering can break the long press behavior.
      *
      * @param navHandle to handle this long press
+     * @param context application context
+     * @param deviceState current device state
      */
-    public @Nullable Runnable getLongPressRunnable(NavHandle navHandle) {
-        return null;
+    public @Nullable Runnable getLongPressRunnable(NavHandle navHandle, Context context,
+            RecentsAnimationDeviceState deviceState) {
+        return () -> CircleToSearchAPI.startCts(context, 1, deviceState);
     }
 
     /**
@@ -55,7 +60,9 @@ public class NavHandleLongPressHandler implements ResourceBasedOverride {
      *
      * @param navHandle to handle the animation for this touch
      */
-    public void onTouchStarted(NavHandle navHandle) {}
+    public void onTouchStarted(NavHandle navHandle) {
+        navHandle.animateNavBarLongPress(true, true, 200L);
+    }
 
     /**
      * Called when nav handle gesture is finished by the user lifting their finger or the system
@@ -64,5 +71,7 @@ public class NavHandleLongPressHandler implements ResourceBasedOverride {
      * @param navHandle to handle the animation for this touch
      * @param reason why the touch ended
      */
-    public void onTouchFinished(NavHandle navHandle, String reason) {}
+    public void onTouchFinished(NavHandle navHandle, String reason) {
+        navHandle.animateNavBarLongPress(false, true, 200L);
+    }
 }

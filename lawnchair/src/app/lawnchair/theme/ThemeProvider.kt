@@ -114,6 +114,20 @@ class ThemeProvider(private val context: Context) : SafeCloseable {
         else -> getColorScheme(ColorOption.LawnchairBlue.color, colorStyle.style)
     }
 
+    private var composeColorSchemeSource: ColorScheme? = null
+    private val composeColorSchemes = HashMap<Boolean, androidx.compose.material3.ColorScheme>()
+
+    fun composeColorScheme(darkTheme: Boolean): androidx.compose.material3.ColorScheme {
+        val source = colorScheme
+        if (source !== composeColorSchemeSource) {
+            composeColorSchemeSource = source
+            composeColorSchemes.clear()
+        }
+        return composeColorSchemes.getOrPut(darkTheme) {
+            source.toComposeColorSchemeNow(isDark = darkTheme)
+        }
+    }
+
     private val systemColorScheme get() = when {
         Utilities.ATLEAST_S -> getColorScheme(0, colorStyle.style)
         else -> getColorScheme(context.getSystemAccent(darkTheme = false), colorStyle.style)

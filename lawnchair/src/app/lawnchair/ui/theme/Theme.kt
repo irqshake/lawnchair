@@ -16,6 +16,8 @@
 
 package app.lawnchair.ui.theme
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -35,15 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.ThemeProvider
-import app.lawnchair.theme.toComposeColorScheme
 import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
+import java.util.WeakHashMap
 
 @Composable
 fun LawnchairTheme(
@@ -59,29 +62,85 @@ fun LawnchairTheme(
     )
 }
 
+private data class EdgeToEdgeStyle(
+    val darkTheme: Boolean,
+    val scrimColor: Int,
+    val contentColor: Int,
+)
+
+private val appliedEdgeToEdgeStyles = WeakHashMap<ComponentActivity, EdgeToEdgeStyle>()
+
+/**
+ * Applies the initial edge-to-edge configuration synchronously from [ComponentActivity.onCreate].
+ * Calling this before `setContent` avoids a second insets-controller transaction on the first frame,
+ * while [EdgeToEdge] keeps the system bar styles in sync with theme changes after startup.
+ */
+fun ComponentActivity.configureEdgeToEdge() {
+    configureEdgeToEdge(resolveSelectedThemeDark(this))
+}
+
+fun ComponentActivity.configureEdgeToEdge(darkTheme: Boolean) {
+    val colorScheme = ThemeProvider.INSTANCE.get(this).composeColorScheme(darkTheme)
+    val style = EdgeToEdgeStyle(
+        darkTheme = darkTheme,
+        scrimColor = colorScheme.surface.copy(alpha = 0.95f).toArgb(),
+        contentColor = colorScheme.onSurface.toArgb(),
+    )
+    applyEdgeToEdgeStyle(style)
+}
+
+private fun ComponentActivity.applyEdgeToEdgeStyle(style: EdgeToEdgeStyle) {
+    appliedEdgeToEdgeStyles[this] = style
+    val statusBarStyle = SystemBarStyle.auto(
+        Color.TRANSPARENT,
+        Color.TRANSPARENT,
+        detectDarkMode = { style.darkTheme },
+    )
+
+    val navigationBarStyle = if (!style.darkTheme) {
+        SystemBarStyle.light(style.scrimColor, style.contentColor)
+    } else {
+        SystemBarStyle.dark(style.scrimColor)
+    }
+
+    enableEdgeToEdge(
+        statusBarStyle = statusBarStyle,
+        navigationBarStyle = navigationBarStyle,
+    )
+}
+
+fun resolveSelectedThemeDark(context: Context): Boolean {
+    val themeChoice = PreferenceManager.getInstance(context).launcherTheme.get()
+    return when (themeChoice) {
+        ThemeChoice.LIGHT -> false
+
+        ThemeChoice.DARK -> true
+
+        else -> if (Utilities.ATLEAST_P) {
+            val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            nightMode == Configuration.UI_MODE_NIGHT_YES
+        } else {
+            WallpaperManagerCompat.INSTANCE.get(context).supportsDarkTheme
+        }
+    }
+}
+
 @Composable
 fun ComponentActivity.EdgeToEdge() {
     val darkTheme = isSelectedThemeDark
     val scrimColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f).toArgb()
     val contentColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val style = EdgeToEdgeStyle(
+        darkTheme = darkTheme,
+        scrimColor = scrimColor,
+        contentColor = contentColor,
+    )
+    val activity = this
 
-    LaunchedEffect(darkTheme) {
-        val statusBarStyle = SystemBarStyle.auto(
-            Color.TRANSPARENT,
-            Color.TRANSPARENT,
-            detectDarkMode = { darkTheme },
-        )
-
-        val navigationBarStyle = if (!darkTheme) {
-            SystemBarStyle.light(scrimColor, contentColor)
-        } else {
-            SystemBarStyle.dark(scrimColor)
+    LaunchedEffect(style) {
+        if (appliedEdgeToEdgeStyles[activity] != style) {
+            activity.applyEdgeToEdgeStyle(style)
         }
-
-        enableEdgeToEdge(
-            statusBarStyle = statusBarStyle,
-            navigationBarStyle = navigationBarStyle,
-        )
     }
 }
 
@@ -94,11 +153,11 @@ fun getColorScheme(darkTheme: Boolean): ColorScheme {
     val accentColor by preferenceManager2.accentColor.asState()
     val colorStyle by preferenceManager2.colorStyle.asState()
 
-    val colorScheme = remember(accentColor, colorStyle.style) {
-        ThemeProvider.INSTANCE.get(context).colorScheme
+    val colorScheme = remember(accentColor, colorStyle.style, darkTheme) {
+        ThemeProvider.INSTANCE.get(context).composeColorScheme(darkTheme)
     }
 
-    return colorScheme.toComposeColorScheme(isDark = darkTheme)
+    return colorScheme
 }
 
 private fun getPreviewColorScheme(darkTheme: Boolean) = if (darkTheme) {

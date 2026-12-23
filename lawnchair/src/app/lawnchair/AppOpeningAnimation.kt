@@ -22,58 +22,17 @@ import com.android.launcher3.R
 enum class AppOpeningAnimation(
     val value: String,
     @StringRes val labelRes: Int,
-    @StringRes val descriptionRes: Int,
 ) {
-    DEFAULT(
-        "default",
-        R.string.app_opening_animation_default,
-        R.string.app_opening_animation_default_desc,
-    ),
-    FAST(
-        "fast",
-        R.string.app_opening_animation_fast,
-        R.string.app_opening_animation_fast_desc,
-    ),
-    FADE(
-        "fade",
-        R.string.app_opening_animation_fade,
-        R.string.app_opening_animation_fade_desc,
-    ),
-    SCALE_UP(
-        "scale_up",
-        R.string.app_opening_animation_scale_up,
-        R.string.app_opening_animation_scale_up_desc,
-    ),
-    SILKY(
-        "silky",
-        R.string.app_opening_animation_silky,
-        R.string.app_opening_animation_silky_desc,
-    ),
-    FLUID(
-        "fluid",
-        R.string.app_opening_animation_fluid,
-        R.string.app_opening_animation_fluid_desc,
-    ),
-    BLOOM(
-        "bloom",
-        R.string.app_opening_animation_bloom,
-        R.string.app_opening_animation_bloom_desc,
-    ),
-    RISE(
-        "rise",
-        R.string.app_opening_animation_rise,
-        R.string.app_opening_animation_rise_desc,
-    ),
-    POP(
-        "pop",
-        R.string.app_opening_animation_pop,
-        R.string.app_opening_animation_pop_desc,
-    ),
-    SYSTEM_DEFAULT(
-        "system_default",
-        R.string.app_opening_animation_system_default,
-        R.string.app_opening_animation_system_default_desc,
-    ),
+    DEFAULT("default", R.string.app_opening_animation_default),
+    FAST("fast", R.string.app_opening_animation_fast),
+    FADE("fade", R.string.app_opening_animation_fade),
+    SCALE_UP("scale_up", R.string.app_opening_animation_scale_up),
+    SILKY("silky", R.string.app_opening_animation_silky),
+    FLUID("fluid", R.string.app_opening_animation_fluid),
+    BLOOM("bloom", R.string.app_opening_animation_bloom),
+    RISE("rise", R.string.app_opening_animation_rise),
+    POP("pop", R.string.app_opening_animation_pop),
+    SYSTEM_DEFAULT("system_default", R.string.app_opening_animation_system_default),
     ;
 
     /**

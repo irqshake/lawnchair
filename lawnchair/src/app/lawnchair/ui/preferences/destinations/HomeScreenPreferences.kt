@@ -128,8 +128,6 @@ fun HomeScreenPreferences(
             val openingAnimationAdapter = prefs2.appOpeningAnimation.getAdapter()
             val recentsEnabled = LawnchairApp.isRecentsEnabled
             val selectedOpeningAnimation = openingAnimationAdapter.state.value
-            val openingAnimationDescription = stringResource(id = selectedOpeningAnimation.descriptionRes)
-            val platformNote = stringResource(id = R.string.app_opening_animation_platform_note)
             ListPreference(
                 adapter = openingAnimationAdapter,
                 entries = remember(recentsEnabled) {
@@ -142,11 +140,6 @@ fun HomeScreenPreferences(
                     }
                 },
                 label = stringResource(id = R.string.app_opening_animation),
-                description = if (recentsEnabled) {
-                    openingAnimationDescription
-                } else {
-                    "$openingAnimationDescription\n$platformNote"
-                },
             )
             ExpandAndShrink(
                 visible = selectedOpeningAnimation != AppOpeningAnimation.SYSTEM_DEFAULT &&
@@ -161,12 +154,7 @@ fun HomeScreenPreferences(
                 )
             }
             val closingAnimationAdapter = prefs2.appClosingAnimation.getAdapter()
-            val selectedClosingAnimation = closingAnimationAdapter.state.value
             val gncEnabled = prefs.enableGnc.getAdapter().state.value
-            val closingAnimationDescription =
-                stringResource(id = selectedClosingAnimation.descriptionRes)
-            val closingPlatformNote =
-                stringResource(id = R.string.app_closing_animation_platform_note)
             ListPreference(
                 adapter = closingAnimationAdapter,
                 entries = remember(recentsEnabled, gncEnabled) {
@@ -182,13 +170,6 @@ fun HomeScreenPreferences(
                     }
                 },
                 label = stringResource(id = R.string.app_closing_animation),
-                description = if (recentsEnabled ||
-                    (gncEnabled && selectedClosingAnimation.overlaySupported)
-                ) {
-                    closingAnimationDescription
-                } else {
-                    "$closingAnimationDescription\n$closingPlatformNote"
-                },
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.wallpaper)) {

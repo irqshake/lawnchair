@@ -16,6 +16,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
         with:
+          cache-read-only: true
           cache-encryption-key: Da25KUVSE5jbGds2zXmfXw==
       - name: Write sign info
         env:

@@ -21,8 +21,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.util.Log
 import com.hoko.blur.HokoBlur
 import java.io.File
@@ -39,8 +37,8 @@ internal class BlurredWallpaperCache(private val context: Context) {
     private val cacheDir = File(context.filesDir, "blurred_wallpaper")
 
     fun buildKey(wallpaperId: Int, width: Int, height: Int, radius: Int): String {
-        // Bump CACHE_VERSION whenever the blur algorithm or overlay changes.
-        return "$CACHE_VERSION:$wallpaperId:${width}x$height:$radius:$OVERLAY_ALPHA"
+        // Bump CACHE_VERSION whenever the blur algorithm or rendering changes.
+        return "$CACHE_VERSION:$wallpaperId:${width}x$height:$radius"
     }
 
     fun load(key: String): Bitmap? {
@@ -81,11 +79,6 @@ internal class BlurredWallpaperCache(private val context: Context) {
             val canvas = Canvas(originalBitmap)
             wallpaper.setBounds(0, 0, width, height)
             wallpaper.draw(canvas)
-
-            val paint = Paint()
-            paint.color = Color.WHITE
-            paint.alpha = (OVERLAY_ALPHA * 255).toInt()
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         } catch (t: Throwable) {
             originalBitmap.recycle()
             Log.e(TAG, "Failed to rasterize wallpaper", t)
@@ -171,7 +164,6 @@ internal class BlurredWallpaperCache(private val context: Context) {
 
     companion object {
         private const val TAG = "BlurredWallpaperCache"
-        private const val CACHE_VERSION = "v1"
-        private const val OVERLAY_ALPHA = 0.2f
+        private const val CACHE_VERSION = "v2"
     }
 }

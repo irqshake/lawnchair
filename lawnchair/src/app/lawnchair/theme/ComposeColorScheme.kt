@@ -77,8 +77,7 @@ private fun delinearized(rgbComponent: Float): Int {
     return MathUtils.clamp((delinearized * 255.0).roundToInt(), 0, 255)
 }
 
-@Composable
-fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(isDark: Boolean): ColorScheme = remember(this, isDark) {
+fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorSchemeNow(isDark: Boolean): ColorScheme {
     val neutral4 = neutral(40).setLuminance(4f)
     val neutral6 = neutral(40).setLuminance(6f)
     val neutral12 = neutral(40).setLuminance(12f)
@@ -91,7 +90,7 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(isDark: Boolean): C
     val neutral96 = neutral(40).setLuminance(96f)
     val neutral98 = neutral(40).setLuminance(98f)
 
-    if (isDark) {
+    return if (isDark) {
         darkColorScheme(
             primary = primary(80),
             onPrimary = primary(20),
@@ -160,4 +159,9 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(isDark: Boolean): C
             surfaceTint = primary(40),
         )
     }
+}
+
+@Composable
+fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(isDark: Boolean): ColorScheme = remember(this, isDark) {
+    toComposeColorSchemeNow(isDark)
 }

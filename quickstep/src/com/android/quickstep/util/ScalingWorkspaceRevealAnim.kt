@@ -44,7 +44,7 @@ import com.android.quickstep.views.RecentsView
  * the screen outwards radially. This is used in conjunction with the swipe up to home animation.
  */
 class ScalingWorkspaceRevealAnim(
-    launcher: QuickstepLauncher,
+    private val launcher: QuickstepLauncher,
     siblingAnimation: RectFSpringAnim?,
     windowTargetRect: RectF?
 ) {
@@ -193,6 +193,10 @@ class ScalingWorkspaceRevealAnim(
     }
 
     fun start() {
-        getAnimators().start()
+        val animators = getAnimators()
+        // Register with StateManager so any subsequent state change cancels this animation
+        // instead of letting it overwrite the new state's workspace/hotseat alpha and scale.
+        launcher.stateManager.setCurrentAnimation(animators, LauncherState.NORMAL)
+        animators.start()
     }
 }

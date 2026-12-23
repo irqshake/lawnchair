@@ -61,8 +61,10 @@ public class WorkspaceRevealAnim {
 
     private final float mScaleStart;
     private final AnimatorSet mAnimators = new AnimatorSet();
+    private final Launcher mLauncher;
 
     public WorkspaceRevealAnim(Launcher launcher, boolean animateOverviewScrim) {
+        mLauncher = launcher;
         prepareToAnimate(launcher, animateOverviewScrim);
 
         ResourceProvider rp = DynamicResource.provider(launcher);
@@ -151,6 +153,9 @@ public class WorkspaceRevealAnim {
      * Starts the animation.
      */
     public void start() {
+        // Register with StateManager so any subsequent state change cancels this animation
+        // instead of letting it overwrite the new state's workspace/hotseat alpha and scale.
+        mLauncher.getStateManager().setCurrentAnimation(mAnimators, NORMAL);
         mAnimators.start();
     }
 }

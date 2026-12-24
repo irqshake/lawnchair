@@ -31,6 +31,7 @@ import android.content.pm.ShortcutInfo;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.util.ArrayMap;
@@ -86,6 +87,15 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
         UserManager um = mContext.getSystemService(UserManager.class);
         Map<UserHandle, UserIconInfo> users = new ArrayMap<>();
         List<UserHandle> usersActual = um.getUserProfiles();
+        LauncherApps launcherApps = mContext.getSystemService(LauncherApps.class);
+        List<UserHandle> accessibleUsers = null;
+        if (launcherApps != null) {
+            try {
+                accessibleUsers = launcherApps.getProfiles();
+            } catch (Throwable t) {
+                // Ignore and fall back to the profiles from UserManager.
+            }
+        }
         if (usersActual != null) {
             for (UserHandle user : usersActual) {
                 long serial = um.getSerialNumberForUser(user);
@@ -95,7 +105,7 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
                 NoopDrawable d = new NoopDrawable();
                 boolean isWork = (d != mContext.getPackageManager().getUserBadgedIcon(d, user));
 
-                var launcherApps = mContext.getSystemService(LauncherApps.class);
+                String userType = null;
                 UserIconInfo info = new UserIconInfo(
                         user,
                         isWork ? UserIconInfo.TYPE_WORK : UserIconInfo.TYPE_MAIN,
@@ -105,13 +115,10 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
                     if (Utilities.ATLEAST_U && launcherApps != null) {
                         LauncherUserInfo userInfo = launcherApps.getLauncherUserInfo(user);
                         if (userInfo != null) {
-                            var userType = userInfo.getUserType();
+                            userType = userInfo.getUserType();
                             info = new UserIconInfo(
                                     user,
-                                    userType.equals (UserManager.USER_TYPE_PROFILE_MANAGED) ? UserIconInfo.TYPE_WORK :
-                                            userType.equals (UserManager.USER_TYPE_PROFILE_CLONE) ? UserIconInfo.TYPE_CLONED :
-                                                    userType.equals (UserManager.USER_TYPE_PROFILE_PRIVATE) ? UserIconInfo.TYPE_PRIVATE :
-                                                            UserIconInfo.TYPE_MAIN,
+                                    getUserType(userType),
                                     serial
                             );
                         }
@@ -120,10 +127,44 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
                     // Ignore
                 }
 
-                users.put(user, info);
+                if (shouldIncludeUser(user, info, userType, accessibleUsers)) {
+                    users.put(user, info);
+                }
             }
         }
         return users;
+    }
+
+    private static int getUserType(String userType) {
+        if (UserManager.USER_TYPE_PROFILE_MANAGED.equals(userType)) {
+            return UserIconInfo.TYPE_WORK;
+        } else if (UserManager.USER_TYPE_PROFILE_CLONE.equals(userType)) {
+            return UserIconInfo.TYPE_CLONED;
+        } else if (UserManager.USER_TYPE_PROFILE_PRIVATE.equals(userType)) {
+            return UserIconInfo.TYPE_PRIVATE;
+        }
+        return UserIconInfo.TYPE_MAIN;
+    }
+
+    /**
+     * Returns whether the given profile should be queried and shown by the launcher.
+     * Hidden/disabled profiles (for example an OEM vault profile) are not accessible through
+     * LauncherApps and should not be queried.
+     */
+    public static boolean shouldIncludeUser(UserHandle user, UserIconInfo info,
+            @Nullable String userType, @Nullable List<UserHandle> accessibleUsers) {
+        if (user.equals(Process.myUserHandle())) {
+            return true;
+        }
+        if (accessibleUsers != null && !accessibleUsers.isEmpty()
+                && !accessibleUsers.contains(user)) {
+            return false;
+        }
+        if (userType != null) {
+            return info.isWork() || info.isCloned() || info.isPrivate();
+        }
+        // Pre-Android 14 fallback: only work profiles can be distinguished via the user badge.
+        return info.isWork();
     }
 
     /**

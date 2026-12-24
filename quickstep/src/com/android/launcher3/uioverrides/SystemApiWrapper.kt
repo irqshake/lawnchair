@@ -78,20 +78,29 @@ open class SystemApiWrapper(context: Context?) : ApiWrapper(context) {
             return super.queryAllUsers()
         }
         return try {
+            val launcherApps = mContext.getSystemService(LauncherApps::class.java)!!
+            val accessibleUsers = try {
+                launcherApps.profiles
+            } catch (t: Throwable) {
+                null
+            }
             val users = ArrayMap<UserHandle, UserIconInfo>()
             mContext.getSystemService(UserManager::class.java)!!.userProfiles?.forEach { user ->
-                mContext.getSystemService(LauncherApps::class.java)!!.getLauncherUserInfo(user)?.apply {
-                    users[user] =
-                        UserIconInfo(
-                            user,
-                            when (userType) {
-                                UserManager.USER_TYPE_PROFILE_MANAGED -> UserIconInfo.TYPE_WORK
-                                UserManager.USER_TYPE_PROFILE_CLONE -> UserIconInfo.TYPE_CLONED
-                                UserManager.USER_TYPE_PROFILE_PRIVATE -> UserIconInfo.TYPE_PRIVATE
-                                else -> UserIconInfo.TYPE_MAIN
-                            },
-                            userSerialNumber.toLong()
-                        )
+                launcherApps.getLauncherUserInfo(user)?.apply {
+                    val type = when (userType) {
+                        UserManager.USER_TYPE_PROFILE_MANAGED -> UserIconInfo.TYPE_WORK
+                        UserManager.USER_TYPE_PROFILE_CLONE -> UserIconInfo.TYPE_CLONED
+                        UserManager.USER_TYPE_PROFILE_PRIVATE -> UserIconInfo.TYPE_PRIVATE
+                        else -> UserIconInfo.TYPE_MAIN
+                    }
+                    val info = UserIconInfo(
+                        user,
+                        type,
+                        userSerialNumber.toLong()
+                    )
+                    if (ApiWrapper.shouldIncludeUser(user, info, userType, accessibleUsers)) {
+                        users[user] = info
+                    }
                 }
             }
             return users

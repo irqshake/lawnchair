@@ -111,7 +111,7 @@ class LawnchairAlphabeticalAppsList<T>(
                     folder.getContents().forEach { app ->
                         (appsStore.getApp(app.componentKey) as? AppInfo)?.let {
                             folderInfo.add(it)
-                            folderAppKeys?.add(app.componentKey)
+                            folderAppKeys?.add(it.toComponentKey())
                         }
                     }
                 }

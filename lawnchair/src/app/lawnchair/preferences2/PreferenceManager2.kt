@@ -177,6 +177,12 @@ class PreferenceManager2 private constructor(private val context: Context) :
         onSet = { reloadHelper.recreate() },
     )
 
+    val transparentSearchPill = preference(
+        key = booleanPreferencesKey(name = "transparent_search_pill"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_transparent_search_pill),
+        onSet = { reloadHelper.recreate() },
+    )
+
     val notificationDotColor = preference(
         key = stringPreferencesKey(name = "notification_dot_color"),
         parse = ColorOption::fromString,

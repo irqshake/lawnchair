@@ -116,6 +116,10 @@ fun AppDrawerPreferences(
                 label = stringResource(id = R.string.pref_all_apps_search_bar_background),
                 adapter = prefs2.appDrawerSearchBarBackground.getAdapter(),
             )
+            SwitchPreference(
+                label = stringResource(id = R.string.transparent_search_pill),
+                adapter = prefs2.transparentSearchPill.getAdapter(),
+            )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
             SliderPreference(

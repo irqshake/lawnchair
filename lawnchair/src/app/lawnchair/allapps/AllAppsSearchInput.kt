@@ -62,7 +62,6 @@ import com.android.launcher3.Insettable
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
-import com.android.launcher3.Utilities
 import com.android.launcher3.allapps.ActivityAllAppsContainerView
 import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
@@ -109,12 +108,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private val bg = DrawableTokens.SearchInputFg.resolve(context)
     private lateinit var bgOverlay: View
-    private val bgAlphaAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+    private val bgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 300
         interpolator = DecelerateInterpolator()
     }
     private var bgVisible = true
-    private var bgAlpha = 1f
     private val suggestionsRecent = SearchRecentSuggestions(launcher, LawnchairRecentSuggestionProvider.AUTHORITY, LawnchairRecentSuggestionProvider.MODE)
     private val prefs = PreferenceManager.getInstance(launcher)
     private val prefs2 = PreferenceManager2.getInstance(launcher)
@@ -128,7 +126,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         val wrapper = ViewCompat.requireViewById<FrameLayout>(this, R.id.search_wrapper)
         bgOverlay = View(context).apply {
             background = bg
-            alpha = bgAlpha
+            alpha = if (prefs2.transparentSearchPill.cached()) 0f else 1f
             isClickable = false
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -143,7 +141,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         )
         setupPadding()
         launcher.deviceProfile.inv.addOnChangeListener(this)
-        bgAlphaAnimator.addUpdateListener { updateBgAlpha() }
+        bgAnimator.addUpdateListener { animation ->
+            bgOverlay.alpha = animation.animatedValue as Float
+        }
 
         hint = ViewCompat.requireViewById(this, R.id.hint)
 
@@ -449,31 +449,23 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     override fun getEditText() = input
 
     override fun setBackgroundVisibility(visible: Boolean, maxAlpha: Float) {
-        if (bgVisible != visible) {
-            bgVisible = visible
-            bgAlpha = maxAlpha
-            if (visible) {
-                bgAlphaAnimator.start()
-            } else {
-                bgAlphaAnimator.reverse()
-            }
-        } else if (bgAlpha != maxAlpha && !bgAlphaAnimator.isRunning && visible) {
-            bgAlpha = maxAlpha
-            bgAlphaAnimator.setCurrentFraction(maxAlpha)
-            updateBgAlpha()
+        bgVisible = visible
+        val targetAlpha = if (visible && !prefs2.transparentSearchPill.cached()) {
+            maxAlpha
+        } else {
+            0f
         }
+        bgAnimator.cancel()
+        if (bgOverlay.alpha == targetAlpha) {
+            bgOverlay.alpha = targetAlpha
+            return
+        }
+        bgAnimator.setFloatValues(bgOverlay.alpha, targetAlpha)
+        bgAnimator.start()
     }
 
     override fun getBackgroundVisibility(): Boolean {
-        return bgVisible
-    }
-
-    private fun updateBgAlpha() {
-        val fraction = bgAlphaAnimator.animatedFraction
-        val alpha = Utilities.mapRange(fraction, 0f, bgAlpha)
-        if (bgOverlay.alpha != alpha) {
-            bgOverlay.alpha = alpha
-        }
+        return bgVisible && !prefs2.transparentSearchPill.cached()
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {

@@ -1,3 +1,6 @@
+// Modified 2026-12-24 by irqshake: performance and thread-handling changes.
+// Licensed under the Apache License, Version 2.0; see LICENSE.txt.
+
 package app.lawnchair.allapps.views
 
 import android.content.Context

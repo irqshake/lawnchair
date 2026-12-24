@@ -14,6 +14,8 @@
  * limitations under the License.
  *
  * Modifications copyright 2021, Lawnchair
+ * Modifications Copyright 2026 irqshake.
+ * Modified 2026-12-24: performance and thread-handling changes.
  */
 
 package com.android.launcher3;

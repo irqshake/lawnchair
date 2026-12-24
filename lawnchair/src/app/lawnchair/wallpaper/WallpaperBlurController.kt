@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modifications Copyright 2026 irqshake.
+ * Modified 2026-12-24: performance and thread-handling changes.
  */
 
 package app.lawnchair.wallpaper

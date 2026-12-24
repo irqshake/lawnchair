@@ -90,8 +90,7 @@ open class SystemApiWrapper(context: Context?) : ApiWrapper(context) {
                 if (!ApiWrapper.isUserAccessible(user, accessibleUsers)) {
                     return@forEach
                 }
-                val isWork = ApiWrapper.isWorkProfile(mContext, user)
-                if (!ApiWrapper.canQueryLauncherUserInfo(user, isWork, userManager)) {
+                if (!ApiWrapper.canQueryLauncherUserInfo(user, userManager)) {
                     return@forEach
                 }
                 launcherApps.getLauncherUserInfo(user)?.apply {

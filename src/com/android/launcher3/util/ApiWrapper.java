@@ -115,7 +115,7 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
 
                 try {
                     if (Utilities.ATLEAST_U && launcherApps != null
-                            && canQueryLauncherUserInfo(user, isWork, um)) {
+                            && canQueryLauncherUserInfo(user, um)) {
                         LauncherUserInfo userInfo = launcherApps.getLauncherUserInfo(user);
                         if (userInfo != null) {
                             userType = userInfo.getUserType();
@@ -156,13 +156,11 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
 
     /**
      * Returns whether the launcher can safely query LauncherUserInfo for the given profile.
-     * Locked non-work profiles (for example an OEM vault profile) reject this query with a
-     * warning from UserManagerService, so skip them until they become unlocked.
+     * Locked profiles (for example an OEM vault profile) reject this query with a warning from
+     * UserManagerService, so skip them until they become unlocked.
      */
-    public static boolean canQueryLauncherUserInfo(UserHandle user, boolean isWork,
-            UserManager userManager) {
-        return user.equals(Process.myUserHandle()) || isWork
-                || userManager.isUserUnlocked(user);
+    public static boolean canQueryLauncherUserInfo(UserHandle user, UserManager userManager) {
+        return user.equals(Process.myUserHandle()) || userManager.isUserUnlocked(user);
     }
 
     /**
@@ -192,6 +190,10 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
         }
         if (userType != null) {
             return info.isWork() || info.isCloned() || info.isPrivate();
+        }
+        if (Utilities.ATLEAST_U) {
+            // On Android 14+, an unknown profile type means the profile is inaccessible.
+            return false;
         }
         // Pre-Android 14 fallback: only work profiles can be distinguished via the user badge.
         return info.isWork();

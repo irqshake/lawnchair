@@ -72,6 +72,7 @@ public class StaggeredWorkspaceAnim {
     private final float mSpringTransY;
 
     private final AnimatorSet mAnimators = new AnimatorSet();
+    private final QuickstepLauncher mLauncher;
     private final @Nullable View mIgnoredView;
 
     public StaggeredWorkspaceAnim(QuickstepLauncher launcher, float velocity,
@@ -81,6 +82,7 @@ public class StaggeredWorkspaceAnim {
 
     public StaggeredWorkspaceAnim(QuickstepLauncher launcher, float velocity,
             boolean animateOverviewScrim, @Nullable View ignoredView, boolean staggerWorkspace) {
+        mLauncher = launcher;
         prepareToAnimate(launcher, animateOverviewScrim);
 
         mIgnoredView = ignoredView;
@@ -239,6 +241,9 @@ public class StaggeredWorkspaceAnim {
      * Starts the animation.
      */
     public void start() {
+        // Register with StateManager so any subsequent state change cancels this animation
+        // instead of letting it overwrite the new state's workspace properties.
+        mLauncher.getStateManager().setCurrentAnimation(mAnimators, NORMAL);
         mAnimators.start();
     }
 

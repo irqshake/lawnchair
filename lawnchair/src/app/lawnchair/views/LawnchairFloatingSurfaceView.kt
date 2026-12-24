@@ -45,6 +45,7 @@ import com.android.launcher3.CellLayout
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.Insettable
 import com.android.launcher3.LauncherAnimUtils
+import com.android.launcher3.LauncherState
 import com.android.launcher3.QuickstepTransitionManager.CONTENT_SCALE_DURATION
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -355,6 +356,9 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
             view.removeViewImmediate()
             launcher.dragLayer.addView(view)
+            // Register with StateManager so any subsequent state change cancels this animation
+            // instead of letting it overwrite the new state's workspace properties.
+            launcher.stateManager.setCurrentAnimation(anim, LauncherState.NORMAL)
             anim.start()
             view.getIcon()?.let {
                 launcher.showFullScreenOverlay(endView = it) {}

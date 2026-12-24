@@ -830,12 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return;
         }
 
-        boolean bgVisible = mSearchUiManager.getBackgroundVisibility();
-        if (!isSearching()) {
-            bgVisible = true;
-        } else {
-            bgVisible = false;
-        }
+        boolean bgVisible = !isSearching()
+                && !mSearchUiManager.getEditText().isFocused();
         mSearchUiManager.setBackgroundVisibility(bgVisible, 1);
     }
 

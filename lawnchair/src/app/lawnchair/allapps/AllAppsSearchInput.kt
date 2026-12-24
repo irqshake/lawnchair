@@ -119,6 +119,28 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private var initialPaddingLeft: Int = 0
     private var initialPaddingRight: Int = 0
+    private val hintInterpolator = FastOutSlowInInterpolator()
+    private val asciiOnlyRegex = Regex("^[\\x00-\\x7F]*$")
+    private var paddingAnimStartLeft = 0
+    private var paddingAnimStartRight = 0
+    private var paddingAnimTargetLeft = 0
+    private var paddingAnimTargetRight = 0
+    private var paddingAnimLastLeft = -1
+    private var paddingAnimLastRight = -1
+    private val paddingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 300
+        interpolator = hintInterpolator
+        addUpdateListener { animation ->
+            val fraction = animation.animatedFraction
+            val left = (paddingAnimStartLeft + (paddingAnimTargetLeft - paddingAnimStartLeft) * fraction).toInt()
+            val right = (paddingAnimStartRight + (paddingAnimTargetRight - paddingAnimStartRight) * fraction).toInt()
+            if (left != paddingAnimLastLeft || right != paddingAnimLastRight) {
+                paddingAnimLastLeft = left
+                paddingAnimLastRight = right
+                setPadding(left, paddingTop, right, paddingBottom)
+            }
+        }
+    }
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -297,7 +319,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         hint.animate()
             .alpha(targetAlpha)
             .setDuration(duration)
-            .setInterpolator(FastOutSlowInInterpolator())
+            .setInterpolator(hintInterpolator)
             .withEndAction {
                 if (!visible) hint.isVisible = false
             }
@@ -305,20 +327,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     private fun animatePadding(newPaddingLeft: Int, newPaddingRight: Int) {
+        paddingAnimator.cancel()
         val currentPaddingLeft = paddingLeft
         val currentPaddingRight = paddingRight
-
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300
-            interpolator = FastOutSlowInInterpolator()
-            addUpdateListener { animation ->
-                val fraction = animation.animatedFraction
-                val leftPadding = currentPaddingLeft + (newPaddingLeft - currentPaddingLeft) * fraction
-                val rightPadding = currentPaddingRight + (newPaddingRight - currentPaddingRight) * fraction
-                setPadding(leftPadding.toInt(), paddingTop, rightPadding.toInt(), paddingBottom)
-            }
-            start()
+        if (currentPaddingLeft == newPaddingLeft && currentPaddingRight == newPaddingRight) {
+            return
         }
+
+        paddingAnimStartLeft = currentPaddingLeft
+        paddingAnimStartRight = currentPaddingRight
+        paddingAnimTargetLeft = newPaddingLeft
+        paddingAnimTargetRight = newPaddingRight
+        paddingAnimLastLeft = currentPaddingLeft
+        paddingAnimLastRight = currentPaddingRight
+        paddingAnimator.start()
     }
 
     override fun setFocusedResultTitle(title: CharSequence?, sub: CharSequence?, showArrow: Boolean) {
@@ -331,23 +353,28 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     private fun updateHint() {
-        val inputString = input.text.toString()
-        val inputLowerCase = inputString.lowercase(Locale.getDefault())
-        val focusedLowerCase = focusedResultTitle.lowercase(Locale.getDefault())
-        if (canShowHint &&
-            inputLowerCase.isNotEmpty() &&
-            focusedLowerCase.isNotEmpty() &&
-            focusedLowerCase.matches(Regex("^[\\x00-\\x7F]*$")) &&
-            focusedLowerCase.startsWith(inputLowerCase)
-        ) {
-            val hintColor = Themes.getAttrColor(context, android.R.attr.textColorTertiary)
-            val hintText = SpannableStringBuilder(inputString)
-                .append(focusedLowerCase.substring(inputLowerCase.length))
-            hintText.setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, inputLowerCase.length, SPAN_POINT_MARK)
-            hintText.setSpan(ForegroundColorSpan(hintColor), inputLowerCase.length, hintText.length, SPAN_POINT_MARK)
-            hint.text = hintText
-            hint.isVisible = true
+        if (!canShowHint || focusedResultTitle.isEmpty()) {
+            return
         }
+        val inputString = input.text.toString()
+        if (inputString.isEmpty()) {
+            return
+        }
+        val focusedLowerCase = focusedResultTitle.lowercase(Locale.getDefault())
+        if (!asciiOnlyRegex.matches(focusedLowerCase)) {
+            return
+        }
+        val inputLowerCase = inputString.lowercase(Locale.getDefault())
+        if (!focusedLowerCase.startsWith(inputLowerCase)) {
+            return
+        }
+        val hintColor = Themes.getAttrColor(context, android.R.attr.textColorTertiary)
+        val hintText = SpannableStringBuilder(inputString)
+            .append(focusedLowerCase.substring(inputLowerCase.length))
+        hintText.setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, inputLowerCase.length, SPAN_POINT_MARK)
+        hintText.setSpan(ForegroundColorSpan(hintColor), inputLowerCase.length, hintText.length, SPAN_POINT_MARK)
+        hint.text = hintText
+        hint.isVisible = true
     }
 
     override fun onGlobalLayout() {
@@ -407,13 +434,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     override fun onSearchResult(query: String, items: ArrayList<AdapterItem>?) {
         if (items != null) {
-            apps.setSearchResults(items)
-            notifyResultChanged()
             appsView.setSearchResults(items)
         }
     }
 
     override fun clearSearchResult() {
+        searchAlgorithm?.cancel(false)
         if (apps.setSearchResults(null)) {
             notifyResultChanged()
         }

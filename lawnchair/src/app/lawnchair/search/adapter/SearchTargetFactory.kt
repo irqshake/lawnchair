@@ -375,9 +375,14 @@ class SearchTargetFactory(
         private const val HASH_ALGORITHM = "SHA-256"
 
         // TODO find a way to properly provide tag/provide ids to search target
-        private val messageDigest by lazy { MessageDigest.getInstance(HASH_ALGORITHM) }
+        private val messageDigests = ThreadLocal.withInitial {
+            MessageDigest.getInstance(HASH_ALGORITHM)
+        }
 
-        private fun generateHashKey(input: String): String = ByteString.of(*messageDigest.digest(input.toByteArray())).hex()
+        private fun generateHashKey(input: String): String {
+            val digest = messageDigests.get()!!.digest(input.toByteArray())
+            return ByteString.of(*digest).hex()
+        }
 
         fun createSearchTarget(
             id: String,

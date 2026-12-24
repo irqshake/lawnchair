@@ -19,20 +19,27 @@ import com.android.launcher3.util.Executors
 import com.patrykmichalik.opto.core.onEach
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(context) {
 
     private val appState = LauncherAppState.getInstance(context)
     private val resultHandler = Handler(Executors.MAIN_EXECUTOR.looper)
+    private val latestRequestId = AtomicLong(0)
 
     // todo maybe use D.I.?
     private val searchTargetFactory = SearchTargetFactory(context)
 
+    @Volatile
     private var hiddenApps: Set<String> = setOf()
 
+    @Volatile
     private var hiddenAppsInSearch = ""
+
+    @Volatile
     private var enableFuzzySearch = false
+
+    @Volatile
     private var maxResultsCount = 5
 
     private val prefs2 = PreferenceManager2.getInstance(context)
@@ -55,17 +62,27 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
     }
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
+        val requestId = latestRequestId.incrementAndGet()
         appState.model.enqueueModelUpdateTask(object : LauncherModel.ModelUpdateTask {
             override fun execute(app: ModelTaskController, dataModel: BgDataModel, apps: AllAppsList) {
-                coroutineScope.launch(Dispatchers.Main) {
-                    val results = getResult(apps.data, query)
-                    callback.onSearchResult(query, results)
+                if (latestRequestId.get() != requestId) {
+                    return
+                }
+                val results = getResult(apps.data, query)
+                if (latestRequestId.get() != requestId) {
+                    return
+                }
+                resultHandler.post {
+                    if (latestRequestId.get() == requestId) {
+                        callback.onSearchResult(query, results)
+                    }
                 }
             }
         })
     }
 
     override fun cancel(interruptActiveRequests: Boolean) {
+        latestRequestId.incrementAndGet()
         if (interruptActiveRequests) {
             resultHandler.removeCallbacksAndMessages(null)
         }

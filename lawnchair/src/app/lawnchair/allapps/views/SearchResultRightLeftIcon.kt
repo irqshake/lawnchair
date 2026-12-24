@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.AttributeSet
 import android.util.Log
+import android.view.ViewGroup.MarginLayoutParams
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -40,8 +41,6 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
     override fun onFinishInflate() {
         super.onFinishInflate()
         isSmall = id == R.id.search_result_small_icon_row_left_right
-        defPhoneAppInfo = appInfoHelper.getDefaultPhoneAppInfo()
-        defSmsAppInfo = appInfoHelper.getDefaultMessageAppInfo()
         onFocusChangeListener = launcher.focusHandler
         title = ViewCompat.requireViewById(this, R.id.title)
         avatar = ViewCompat.requireViewById(this, R.id.avatar)
@@ -49,7 +48,27 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
         message = ViewCompat.requireViewById(this, R.id.icon1)
         preview = ViewCompat.requireViewById(this, R.id.files_preview)
         FontManager.INSTANCE.get(context).setCustomFont(title, R.id.font_body)
+        loadDefaultAppInfo()
         setUpdateResources()
+    }
+
+    private fun loadDefaultAppInfo() {
+        if (defPhoneAppInfo == null) {
+            appInfoHelper.getDefaultPhoneAppInfo { info ->
+                defPhoneAppInfo = info
+                if (isSmall && ::call.isInitialized) {
+                    call.setImageDrawable(info?.appIcon)
+                }
+            }
+        }
+        if (defSmsAppInfo == null) {
+            appInfoHelper.getDefaultMessageAppInfo { info ->
+                defSmsAppInfo = info
+                if (isSmall && ::message.isInitialized) {
+                    message.setImageDrawable(info?.appIcon)
+                }
+            }
+        }
     }
 
     private fun setUpdateResources() {
@@ -73,12 +92,22 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
                 R.dimen.search_result_files_row_height,
             )
         }
-        val layoutParams = LayoutParams(
-            LayoutParams.MATCH_PARENT,
-            heightRes,
-        )
-        layoutParams.leftMargin = grid.allAppsPadding.left
-        layoutParams.rightMargin = grid.allAppsPadding.right
+        val leftMargin = grid.allAppsPadding.left
+        val rightMargin = grid.allAppsPadding.right
+        val currentLayoutParams = layoutParams as? MarginLayoutParams
+        if (currentLayoutParams != null &&
+            currentLayoutParams.width == LayoutParams.MATCH_PARENT &&
+            currentLayoutParams.height == heightRes &&
+            currentLayoutParams.leftMargin == leftMargin &&
+            currentLayoutParams.rightMargin == rightMargin
+        ) {
+            return
+        }
+        val layoutParams = currentLayoutParams?.takeIf {
+            it.width == LayoutParams.MATCH_PARENT && it.height == heightRes
+        } ?: LayoutParams(LayoutParams.MATCH_PARENT, heightRes)
+        layoutParams.leftMargin = leftMargin
+        layoutParams.rightMargin = rightMargin
         this.layoutParams = layoutParams
     }
 
@@ -110,12 +139,16 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
             val number = target.searchAction?.subtitle.toString()
             message.setOnClickListener {
                 defSmsAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+                    launchSms(appInfo.packageName, number)
+                } ?: appInfoHelper.getDefaultMessageAppInfo { info ->
+                    info?.let { launchSms(it.packageName, number) }
                 }
             }
             call.setOnClickListener {
                 defPhoneAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+                    launchPhone(appInfo.packageName, number)
+                } ?: appInfoHelper.getDefaultPhoneAppInfo { info ->
+                    info?.let { launchPhone(it.packageName, number) }
                 }
             }
         }
@@ -137,20 +170,21 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    private fun launchApp(packageName: String, phoneNumber: String? = null) {
+    private fun launchSms(packageName: String, phoneNumber: String?) {
         val packageManager = context.packageManager
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        packageManager.getLaunchIntentForPackage(packageName) ?: return
+        val smsIntent = Intent(Intent.ACTION_VIEW)
+        smsIntent.data = Uri.parse("smsto:$phoneNumber")
+        smsIntent.putExtra("address", phoneNumber)
+        handleSearchTargetClick(context, smsIntent)
+    }
 
-        launchIntent ?: return
-        if (packageName == defSmsAppInfo?.packageName) {
-            val smsIntent = Intent(Intent.ACTION_VIEW)
-            smsIntent.data = Uri.parse("smsto:$phoneNumber")
-            smsIntent.putExtra("address", phoneNumber)
-            handleSearchTargetClick(context, smsIntent)
-        } else if (packageName == defPhoneAppInfo?.packageName && phoneNumber != null) {
-            val phoneIntent = Intent(Intent.ACTION_DIAL)
-            phoneIntent.data = Uri.parse("tel:$phoneNumber")
-            handleSearchTargetClick(context, phoneIntent)
-        }
+    private fun launchPhone(packageName: String, phoneNumber: String?) {
+        if (phoneNumber == null) return
+        val packageManager = context.packageManager
+        packageManager.getLaunchIntentForPackage(packageName) ?: return
+        val phoneIntent = Intent(Intent.ACTION_DIAL)
+        phoneIntent.data = Uri.parse("tel:$phoneNumber")
+        handleSearchTargetClick(context, phoneIntent)
     }
 }

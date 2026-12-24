@@ -182,6 +182,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
     private final AnimatedFloat mTaskbarNavButtonTranslationYForIme = new AnimatedFloat(
             this::updateNavButtonTranslationY);
     private float mLastSetNavButtonTranslationY;
+    private boolean mHasNavButtonIconColor;
+    private int mLastNavButtonIconColor;
+    private boolean mHasNavButtonDarkIntensity;
+    private float mLastNavButtonDarkIntensity;
     // Used for System UI state updates that should translate the nav button for
     // in-app display.
     private final AnimatedFloat mNavButtonInAppDisplayProgressForSysui = new AnimatedFloat(
@@ -676,16 +680,21 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                         ? mTaskbarNavButtonTranslationYForInAppDisplay.value
                         : 0;
 
-        mLastSetNavButtonTranslationY = normalTranslationY
+        final float translationY = normalTranslationY
                 + imeAdjustmentTranslationY
                 + inAppDisplayAdjustmentTranslationY;
-        mNavButtonsView.setTranslationY(mLastSetNavButtonTranslationY);
+        if (Float.compare(translationY, mLastSetNavButtonTranslationY) == 0) {
+            return;
+        }
+        mLastSetNavButtonTranslationY = translationY;
+        mNavButtonsView.setTranslationY(translationY);
     }
 
     private void updateNavButtonColor() {
+        final float darkIntensity = mTaskbarNavButtonDarkIntensity.value;
         final ArgbEvaluator argbEvaluator = ArgbEvaluator.getInstance();
         final int sysUiNavButtonIconColorOnHome = (int) argbEvaluator.evaluate(
-                mTaskbarNavButtonDarkIntensity.value,
+                darkIntensity,
                 mLightIconColorOnHome,
                 mDarkIconColorOnHome);
 
@@ -699,12 +708,23 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                 sysUiNavButtonIconColorOnHome,
                 mOnBackgroundIconColor);
 
-        for (ImageView button : mAllButtons) {
-            button.setImageTintList(ColorStateList.valueOf(iconColor));
-            Drawable background = button.getBackground();
-            if (background instanceof KeyButtonRipple) {
-                ((KeyButtonRipple) background).setDarkIntensity(
-                        mTaskbarNavButtonDarkIntensity.value);
+        if (!mHasNavButtonIconColor || iconColor != mLastNavButtonIconColor) {
+            mHasNavButtonIconColor = true;
+            mLastNavButtonIconColor = iconColor;
+            final ColorStateList tint = ColorStateList.valueOf(iconColor);
+            for (ImageView button : mAllButtons) {
+                button.setImageTintList(tint);
+            }
+        }
+        if (!mHasNavButtonDarkIntensity
+                || Float.compare(darkIntensity, mLastNavButtonDarkIntensity) != 0) {
+            mHasNavButtonDarkIntensity = true;
+            mLastNavButtonDarkIntensity = darkIntensity;
+            for (ImageView button : mAllButtons) {
+                Drawable background = button.getBackground();
+                if (background instanceof KeyButtonRipple) {
+                    ((KeyButtonRipple) background).setDarkIntensity(darkIntensity);
+                }
             }
         }
     }
@@ -733,6 +753,9 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         buttonView.setId(id);
         parent.addView(buttonView);
         mAllButtons.add(buttonView);
+        // New buttons need the current tint/ripple state applied again.
+        mHasNavButtonIconColor = false;
+        mHasNavButtonDarkIntensity = false;
         return buttonView;
     }
 
@@ -935,6 +958,9 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         for (ImageView button : mAllButtons) {
             updateButtonBackground(button, mContext.isPhoneButtonNavMode());
         }
+        // Backgrounds were recreated, so re-apply the cached color state.
+        mHasNavButtonIconColor = false;
+        mHasNavButtonDarkIntensity = false;
     }
 
     private static void updateButtonBackground(View view, boolean isPhoneButtonNavMode) {

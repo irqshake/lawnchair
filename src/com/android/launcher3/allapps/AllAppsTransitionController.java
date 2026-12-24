@@ -193,6 +193,8 @@ public class AllAppsTransitionController
     private boolean mIsTablet;
 
     private boolean mHasScaleEffect;
+    private boolean mHasNavBarScrim;
+    private boolean mNavBarScrimInitialized;
     private final VibratorWrapper mVibratorWrapper;
 
     public AllAppsTransitionController(Launcher l) {
@@ -248,8 +250,12 @@ public class AllAppsTransitionController
 
         boolean hasScrim = progress < NAV_BAR_COLOR_FORCE_UPDATE_THRESHOLD
                 && mLauncher.getAppsView().getNavBarScrimHeight() > 0;
-        mLauncher.getSystemUiController().updateUiState(
-                UI_STATE_ALL_APPS, hasScrim ? mNavScrimFlag : 0);
+        if (!mNavBarScrimInitialized || hasScrim != mHasNavBarScrim) {
+            mNavBarScrimInitialized = true;
+            mHasNavBarScrim = hasScrim;
+            mLauncher.getSystemUiController().updateUiState(
+                    UI_STATE_ALL_APPS, hasScrim ? mNavScrimFlag : 0);
+        }
     }
 
     public float getProgress() {

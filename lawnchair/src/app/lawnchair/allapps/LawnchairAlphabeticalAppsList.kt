@@ -21,6 +21,7 @@ import com.android.launcher3.allapps.WorkProfileManager
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.views.ActivityContext
 import com.patrykmichalik.opto.core.onEach
 import java.util.function.Predicate
@@ -41,7 +42,6 @@ class LawnchairAlphabeticalAppsList<T>(
 
     private val viewModel: FolderViewModel by (context as ComponentActivity).viewModels()
     private var folderList = mutableListOf<FolderInfo>()
-    private val filteredList = mutableListOf<AppInfo>()
 
     private val folderOrder = FolderOrderUtils.stringToIntList(prefs.drawerListOrder.get())
 
@@ -79,7 +79,6 @@ class LawnchairAlphabeticalAppsList<T>(
     override fun addAppsWithSections(appList: List<AppInfo?>?, startPosition: Int): Int {
         if (appList.isNullOrEmpty()) return startPosition
         val drawerListDefault = prefs.drawerList.get()
-        filteredList.clear()
         var position = startPosition
 
         // Show app drawer folders only on main profile, to prevent state complexity
@@ -102,6 +101,8 @@ class LawnchairAlphabeticalAppsList<T>(
                 position++
             }
         } else {
+            val includeFolderApps = prefs.folderApps.get()
+            val folderAppKeys = if (includeFolderApps) HashSet<ComponentKey>() else null
             folderList.forEach { folder ->
                 if (folder.getContents().size > 1) {
                     val folderInfo = FolderInfo()
@@ -110,13 +111,17 @@ class LawnchairAlphabeticalAppsList<T>(
                     folder.getContents().forEach { app ->
                         (appsStore.getApp(app.componentKey) as? AppInfo)?.let {
                             folderInfo.add(it)
-                            if (prefs.folderApps.get()) filteredList.add(it)
+                            folderAppKeys?.add(app.componentKey)
                         }
                     }
                 }
                 position++
             }
-            val remainingApps = appList.filterNot { app -> filteredList.contains(app) && prefs.folderApps.get() }
+            val remainingApps = if (folderAppKeys == null) {
+                appList
+            } else {
+                appList.filterNot { app -> app != null && app.toComponentKey() in folderAppKeys }
+            }
             position = super.addAppsWithSections(remainingApps, position)
         }
 

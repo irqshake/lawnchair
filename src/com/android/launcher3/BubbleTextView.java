@@ -418,6 +418,17 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @UiThread
     public void applyFromWorkspaceItem(WorkspaceItemInfo info, PreloadIconDrawable icon) {
         applyIconAndLabel(info);
+        applyWorkspaceItemState(info, icon);
+    }
+
+    @UiThread
+    public void applyFromWorkspaceItemWithIcon(WorkspaceItemInfo info,
+            FastBitmapDrawable iconDrawable) {
+        applyIconAndLabel(info, iconDrawable);
+        applyWorkspaceItemState(info, null);
+    }
+
+    private void applyWorkspaceItemState(WorkspaceItemInfo info, PreloadIconDrawable icon) {
         setItemInfo(info);
         applyLoadingState(icon);
         applyDotState(info, false /* animate */);
@@ -427,7 +438,17 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @UiThread
     public void applyFromApplicationInfo(AppInfo info) {
         applyIconAndLabel(info);
+        applyApplicationInfoState(info);
+    }
 
+    @UiThread
+    public void applyFromApplicationInfoWithIcon(AppInfo info,
+            FastBitmapDrawable iconDrawable) {
+        applyIconAndLabel(info, iconDrawable);
+        applyApplicationInfoState(info);
+    }
+
+    private void applyApplicationInfoState(AppInfo info) {
         // We don't need to check the info since it's not a WorkspaceItemInfo
         setItemInfo(info);
 
@@ -447,6 +468,17 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @UiThread
     public void applyFromItemInfoWithIcon(ItemInfoWithIcon info) {
         applyIconAndLabel(info);
+        applyItemInfoWithIconState(info);
+    }
+
+    @UiThread
+    public void applyFromItemInfoWithIcon(ItemInfoWithIcon info,
+            FastBitmapDrawable iconDrawable) {
+        applyIconAndLabel(info, iconDrawable);
+        applyItemInfoWithIconState(info);
+    }
+
+    private void applyItemInfoWithIconState(ItemInfoWithIcon info) {
         // We don't need to check the info since it's not a WorkspaceItemInfo
         setItemInfo(info);
 
@@ -471,6 +503,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     protected void applyIconAndLabel(ItemInfoWithIcon info) {
         boolean useTheme = shouldUseTheme();
         FastBitmapDrawable iconDrawable = info.newIcon(getContext(), useTheme);
+        applyIconAndLabel(info, iconDrawable);
+    }
+
+    @UiThread
+    private void applyIconAndLabel(ItemInfoWithIcon info, FastBitmapDrawable iconDrawable) {
         mDotParams.appColor = iconDrawable.getIconColor();
         mDotParams.dotColor = IconPalette.getMutedColor(iconDrawable.getIconColor(), 0.54f);
         setIcon(iconDrawable);

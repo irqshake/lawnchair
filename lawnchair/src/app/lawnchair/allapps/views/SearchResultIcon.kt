@@ -37,7 +37,9 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     View.OnLongClickListener {
 
     private val launcher = context.launcher
+    private val appContext = context.applicationContext
     private var boundId = ""
+    private var bindGeneration = 0
     private var flags = 0
     private var allowLongClick = false
     private var callback: ((info: ItemInfoWithIcon) -> Unit)? = null
@@ -67,6 +69,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     override fun bind(target: SearchTargetCompat, shortcuts: List<SearchTargetCompat>) {
         if (boundId == target.id) return
         boundId = target.id
+        val generation = ++bindGeneration
         flags = getFlags(target.extras)
         reset()
         setForceHideDot(true)
@@ -77,23 +80,23 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         when {
             target.searchAction != null -> {
                 allowLongClick = false
-                bindFromAction(target, iconComponentKey == null)
+                bindFromAction(target, iconComponentKey == null, generation)
             }
 
             target.shortcutInfo != null -> {
                 allowLongClick = true
-                bindFromShortcutInfo(target.shortcutInfo)
+                bindFromShortcutInfo(target.shortcutInfo, generation)
             }
 
             else -> {
                 allowLongClick = true
                 val className = extras.getString("class").orEmpty()
                 val componentName = ComponentName(target.packageName, className)
-                bindFromApp(componentName, target.userHandle)
+                bindFromApp(componentName, target.userHandle, generation)
             }
         }
         if (iconComponentKey != null) {
-            bindIconComponentKey(iconComponentKey)
+            bindIconComponentKey(iconComponentKey, generation)
         }
     }
 
@@ -115,7 +118,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean) {
+    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean, generation: Int) {
         val action = target.searchAction ?: return
         val info = SearchActionItemInfo(
             action.icon,
@@ -149,41 +152,72 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
         notifyApplied(info)
         if (bindIcon) {
+            val useTheme = shouldUseTheme()
             Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
                 populateSearchActionItemInfo(target, info)
-                runOnMainThread { applyFromItemInfoWithIcon(info) }
+                val iconDrawable = info.newIcon(appContext, useTheme)
+                runOnMainThread {
+                    if (generation == bindGeneration) {
+                        applyFromItemInfoWithIcon(info, iconDrawable)
+                    }
+                }
             }
         }
     }
 
-    private fun bindIconComponentKey(iconComponentKey: ComponentKey) {
+    private fun bindIconComponentKey(iconComponentKey: ComponentKey, generation: Int) {
         val appInfo = launcher.appsView.appsStore.getApp(iconComponentKey)
         if (appInfo == null) {
-            isVisible = false
+            if (generation == bindGeneration) {
+                isVisible = false
+            }
             return
         }
-        icon = appInfo.newIcon(context, false)
+        val useTheme = shouldUseTheme()
+        Executors.MODEL_EXECUTOR.execute {
+            val iconDrawable = appInfo.newIcon(appContext, useTheme)
+            runOnMainThread {
+                if (generation == bindGeneration) {
+                    setIcon(iconDrawable)
+                }
+            }
+        }
     }
 
-    private fun bindFromApp(componentName: ComponentName, user: UserHandle) {
+    private fun bindFromApp(componentName: ComponentName, user: UserHandle, generation: Int) {
         val appInfo = launcher.appsView.appsStore.getApp(ComponentKey(componentName, user))
         if (appInfo == null) {
-            isVisible = false
+            if (generation == bindGeneration) {
+                isVisible = false
+            }
             return
         }
-        applyFromApplicationInfo(appInfo)
         notifyApplied(appInfo)
+        val useTheme = shouldUseTheme()
+        Executors.MODEL_EXECUTOR.execute {
+            val iconDrawable = appInfo.newIcon(appContext, useTheme)
+            runOnMainThread {
+                if (generation == bindGeneration) {
+                    applyFromApplicationInfoWithIcon(appInfo, iconDrawable)
+                }
+            }
+        }
     }
 
-    private fun bindFromShortcutInfo(shortcutInfo: ShortcutInfo) {
+    private fun bindFromShortcutInfo(shortcutInfo: ShortcutInfo, generation: Int) {
         val si = WorkspaceItemInfo(shortcutInfo, launcher)
         si.container = LauncherSettings.Favorites.CONTAINER_ALL_APPS
-        applyFromWorkspaceItem(si)
         notifyApplied(si)
+        val useTheme = shouldUseTheme()
         val cache = LauncherAppState.getInstance(launcher).iconCache
         Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
             cache.getShortcutIcon(si, shortcutInfo)
-            runOnMainThread { applyFromWorkspaceItem(si) }
+            val iconDrawable = si.newIcon(appContext, useTheme)
+            runOnMainThread {
+                if (generation == bindGeneration) {
+                    applyFromWorkspaceItemWithIcon(si, iconDrawable)
+                }
+            }
         }
     }
 
@@ -201,7 +235,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         info: SearchActionItemInfo,
     ) {
         val action = target.searchAction!!
-        LauncherIcons.obtain(context).use { li ->
+        LauncherIcons.obtain(appContext).use { li ->
             val icon = action.icon
 
             val packageIcon = getPackageIcon(target.packageName, target.userHandle)
@@ -212,14 +246,14 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
 
                 icon == null -> packageIcon
 
-                else -> icon.loadDrawable(context)?.let { li.createBadgedIconBitmap(it, BaseIconFactory.IconOptions().setUser(info.user)) }
+                else -> icon.loadDrawable(appContext)?.let { li.createBadgedIconBitmap(it, BaseIconFactory.IconOptions().setUser(info.user)) }
             }
             if (info.hasFlags(SearchActionItemInfo.FLAG_BADGE_WITH_COMPONENT_NAME) && target.extras.containsKey("class")) {
                 try {
-                    val iconProvider = IconProvider(context)
+                    val iconProvider = IconProvider(appContext)
                     val componentName =
                         ComponentName(target.packageName, target.extras.getString("class")!!)
-                    val activityInfo = context.packageManager.getActivityInfo(componentName, 0)
+                    val activityInfo = appContext.packageManager.getActivityInfo(componentName, 0)
                     val activityIcon = iconProvider.getIcon(activityInfo)
                     val bitmap = li.createIconBitmap(activityIcon, 1f)
                     val bitmapInfo = BitmapInfo.of(bitmap, packageIcon.color)
@@ -233,7 +267,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     private fun getPackageIcon(packageName: String, user: UserHandle): BitmapInfo {
-        val las = LauncherAppState.getInstance(context)
+        val las = LauncherAppState.getInstance(appContext)
         val info = PackageItemInfo(packageName, user)
         info.user = user
         las.iconCache.getTitleAndIcon(info, false)

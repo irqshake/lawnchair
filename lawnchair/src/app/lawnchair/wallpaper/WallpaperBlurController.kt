@@ -90,6 +90,9 @@ class WallpaperBlurController(
     private var appliedKey: String? = null
     private var pendingKey: String? = null
     private var pendingJob: Job? = null
+    private var stateJob: Job? = null
+    private var stateRequestId = 0L
+    private var pendingStateRefresh = false
     private var requestId = 0L
 
     fun onActivityStateChanged(state: Any?) {
@@ -172,7 +175,44 @@ class WallpaperBlurController(
         if (viewportWidth <= 0 || viewportHeight <= 0) {
             return
         }
+        if (stateJob?.isActive == true) {
+            pendingStateRefresh = true
+            return
+        }
 
+        val stateRequest = ++stateRequestId
+        val requestedSurface = surface
+        stateJob = scope.launch {
+            try {
+                val state = try {
+                    withContext(Dispatchers.IO) { resolveWallpaperState() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Failed to resolve wallpaper state", t)
+                    return@launch
+                }
+                if (stateRequest != stateRequestId || pendingStateRefresh) {
+                    return@launch
+                }
+                if (requestedSurface != currentSurface) {
+                    pendingStateRefresh = true
+                    return@launch
+                }
+                handleResolvedState(requestedSurface, state)
+            } finally {
+                if (stateRequest == stateRequestId) {
+                    stateJob = null
+                    if (pendingStateRefresh) {
+                        pendingStateRefresh = false
+                        refresh()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun resolveWallpaperState(): ResolvedWallpaperState {
         fileAccessManager.refresh()
 
         val wallpaperInfo = try {
@@ -183,19 +223,35 @@ class WallpaperBlurController(
         }
         // Live wallpapers cannot be captured as a static blurred image; show them untouched.
         if (wallpaperInfo != null) {
-            cancelPending()
-            clearBackground()
-            return
+            return ResolvedWallpaperState(isLiveWallpaper = true, wallpaperId = null)
         }
 
         val wallpaperId = try {
             wallpaperManager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to read wallpaper id", t)
+            null
+        }
+        return ResolvedWallpaperState(isLiveWallpaper = false, wallpaperId = wallpaperId)
+    }
+
+    private fun handleResolvedState(surface: BlurSurface, state: ResolvedWallpaperState) {
+        if (!isBlurEnabled(surface)) {
+            cancelBitmap()
+            clearBackground()
             return
         }
+        if (state.isLiveWallpaper) {
+            cancelBitmap()
+            clearBackground()
+            return
+        }
+        val wallpaperId = state.wallpaperId ?: return
         val width = viewportWidth
         val height = viewportHeight
+        if (width <= 0 || height <= 0) {
+            return
+        }
         val radius = blurRadius(surface)
         val key = cache.buildKey(wallpaperId, width, height, radius)
 
@@ -206,7 +262,7 @@ class WallpaperBlurController(
             return
         }
 
-        cancelPending()
+        cancelBitmap()
         if (appliedKey != key) {
             clearBackground()
         }
@@ -255,6 +311,11 @@ class WallpaperBlurController(
         }
     }
 
+    private data class ResolvedWallpaperState(
+        val isLiveWallpaper: Boolean,
+        val wallpaperId: Int?,
+    )
+
     private fun resolveSurface(state: Any?): BlurSurface = when {
         isRecentsActivity -> BlurSurface.RECENTS
         state is AllAppsState -> BlurSurface.APP_DRAWER
@@ -293,11 +354,19 @@ class WallpaperBlurController(
         appliedKey = null
     }
 
-    private fun cancelPending() {
+    private fun cancelBitmap() {
         requestId++
         pendingJob?.cancel()
         pendingJob = null
         pendingKey = null
+    }
+
+    private fun cancelPending() {
+        stateRequestId++
+        pendingStateRefresh = false
+        stateJob?.cancel()
+        stateJob = null
+        cancelBitmap()
     }
 
     companion object {

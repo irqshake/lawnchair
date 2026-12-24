@@ -98,6 +98,9 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
         }
         if (usersActual != null) {
             for (UserHandle user : usersActual) {
+                if (!isUserAccessible(user, accessibleUsers)) {
+                    continue;
+                }
                 long serial = um.getSerialNumberForUser(user);
 
                 // Simple check to check if the provided user is work profile
@@ -147,18 +150,29 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
     }
 
     /**
+     * Returns whether the given profile is accessible to the launcher for the current user.
+     */
+    public static boolean isUserAccessible(UserHandle user,
+            @Nullable List<UserHandle> accessibleUsers) {
+        if (user.equals(Process.myUserHandle())) {
+            return true;
+        }
+        return accessibleUsers == null || accessibleUsers.isEmpty()
+                || accessibleUsers.contains(user);
+    }
+
+    /**
      * Returns whether the given profile should be queried and shown by the launcher.
      * Hidden/disabled profiles (for example an OEM vault profile) are not accessible through
      * LauncherApps and should not be queried.
      */
     public static boolean shouldIncludeUser(UserHandle user, UserIconInfo info,
             @Nullable String userType, @Nullable List<UserHandle> accessibleUsers) {
+        if (!isUserAccessible(user, accessibleUsers)) {
+            return false;
+        }
         if (user.equals(Process.myUserHandle())) {
             return true;
-        }
-        if (accessibleUsers != null && !accessibleUsers.isEmpty()
-                && !accessibleUsers.contains(user)) {
-            return false;
         }
         if (userType != null) {
             return info.isWork() || info.isCloned() || info.isPrivate();

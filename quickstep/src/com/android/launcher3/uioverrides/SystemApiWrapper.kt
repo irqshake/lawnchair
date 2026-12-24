@@ -86,6 +86,9 @@ open class SystemApiWrapper(context: Context?) : ApiWrapper(context) {
             }
             val users = ArrayMap<UserHandle, UserIconInfo>()
             mContext.getSystemService(UserManager::class.java)!!.userProfiles?.forEach { user ->
+                if (!ApiWrapper.isUserAccessible(user, accessibleUsers)) {
+                    return@forEach
+                }
                 launcherApps.getLauncherUserInfo(user)?.apply {
                     val type = when (userType) {
                         UserManager.USER_TYPE_PROFILE_MANAGED -> UserIconInfo.TYPE_WORK

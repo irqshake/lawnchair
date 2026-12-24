@@ -21,6 +21,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.os.Build
 import android.util.Log
 import com.hoko.blur.HokoBlur
 import java.io.File
@@ -167,7 +168,13 @@ internal class BlurredWallpaperCache(private val context: Context) {
         val temp = File(cacheDir, "${target.name}.tmp")
         try {
             FileOutputStream(temp).use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
+                if (!bitmap.compress(format, WEBP_QUALITY, out)) {
                     throw IOException("Failed to compress blurred wallpaper")
                 }
             }
@@ -217,12 +224,13 @@ internal class BlurredWallpaperCache(private val context: Context) {
         val name = digest.take(16).joinToString("") { byte ->
             (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
         }
-        return File(cacheDir, "$name.png")
+        return File(cacheDir, "$name.webp")
     }
 
     companion object {
         private const val TAG = "BlurredWallpaperCache"
-        private const val CACHE_VERSION = "v4"
+        private const val CACHE_VERSION = "v5"
         private const val MAX_CACHE_FILES = 6
+        private const val WEBP_QUALITY = 95
     }
 }

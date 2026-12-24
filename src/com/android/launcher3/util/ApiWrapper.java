@@ -105,8 +105,7 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
 
                 // Simple check to check if the provided user is work profile
                 // TODO: Migrate to a better platform API
-                NoopDrawable d = new NoopDrawable();
-                boolean isWork = (d != mContext.getPackageManager().getUserBadgedIcon(d, user));
+                boolean isWork = isWorkProfile(mContext, user);
 
                 String userType = null;
                 UserIconInfo info = new UserIconInfo(
@@ -115,7 +114,8 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
                         serial);
 
                 try {
-                    if (Utilities.ATLEAST_U && launcherApps != null) {
+                    if (Utilities.ATLEAST_U && launcherApps != null
+                            && canQueryLauncherUserInfo(user, isWork, um)) {
                         LauncherUserInfo userInfo = launcherApps.getLauncherUserInfo(user);
                         if (userInfo != null) {
                             userType = userInfo.getUserType();
@@ -147,6 +147,22 @@ public class ApiWrapper implements ResourceBasedOverride, SafeCloseable {
             return UserIconInfo.TYPE_PRIVATE;
         }
         return UserIconInfo.TYPE_MAIN;
+    }
+
+    public static boolean isWorkProfile(Context context, UserHandle user) {
+        NoopDrawable d = new NoopDrawable();
+        return d != context.getPackageManager().getUserBadgedIcon(d, user);
+    }
+
+    /**
+     * Returns whether the launcher can safely query LauncherUserInfo for the given profile.
+     * Locked non-work profiles (for example an OEM vault profile) reject this query with a
+     * warning from UserManagerService, so skip them until they become unlocked.
+     */
+    public static boolean canQueryLauncherUserInfo(UserHandle user, boolean isWork,
+            UserManager userManager) {
+        return user.equals(Process.myUserHandle()) || isWork
+                || userManager.isUserUnlocked(user);
     }
 
     /**

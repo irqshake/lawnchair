@@ -79,14 +79,19 @@ open class SystemApiWrapper(context: Context?) : ApiWrapper(context) {
         }
         return try {
             val launcherApps = mContext.getSystemService(LauncherApps::class.java)!!
+            val userManager = mContext.getSystemService(UserManager::class.java)!!
             val accessibleUsers = try {
                 launcherApps.profiles
             } catch (t: Throwable) {
                 null
             }
             val users = ArrayMap<UserHandle, UserIconInfo>()
-            mContext.getSystemService(UserManager::class.java)!!.userProfiles?.forEach { user ->
+            userManager.userProfiles?.forEach { user ->
                 if (!ApiWrapper.isUserAccessible(user, accessibleUsers)) {
+                    return@forEach
+                }
+                val isWork = ApiWrapper.isWorkProfile(mContext, user)
+                if (!ApiWrapper.canQueryLauncherUserInfo(user, isWork, userManager)) {
                     return@forEach
                 }
                 launcherApps.getLauncherUserInfo(user)?.apply {

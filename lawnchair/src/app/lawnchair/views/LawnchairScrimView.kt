@@ -22,6 +22,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     private val activeOpacity: Float
         get() = when {
             context is RecentsActivity -> recentsBackgroundOpacity
+
             else -> when ((context as? Launcher)?.stateManager?.state) {
                 is AllAppsState -> drawerOpacity
                 is OverviewState, is HintState -> recentsBackgroundOpacity

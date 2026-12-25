@@ -86,6 +86,14 @@ public class LauncherRootView extends InsettableFrameLayout {
         mWallpaperBlurController.setViewport(display.widthPx, display.heightPx);
     }
 
+    @Override
+    protected void onFinishInflate() {
+        super.onFinishInflate();
+        // Begin preparing blur drawables while the launcher is still being created instead of
+        // waiting for the window to attach or the app drawer transition to start.
+        mWallpaperBlurController.preload();
+    }
+
     public void refreshWallpaperBlur() {
         mWallpaperBlurController.refresh();
     }

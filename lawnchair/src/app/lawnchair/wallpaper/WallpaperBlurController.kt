@@ -80,7 +80,7 @@ class WallpaperBlurController(
     private val wallpaperChangeListener = object : WallpaperManagerCompat.OnColorsChangedListener {
         override fun onColorsChanged() {
             if (view.windowVisibility == View.VISIBLE) {
-                refresh()
+                requestRefresh()
             }
         }
     }
@@ -88,7 +88,7 @@ class WallpaperBlurController(
     private val preferenceChangeListener = PreferenceChangeListener {
         scope.launch {
             if (view.windowVisibility == View.VISIBLE) {
-                refresh()
+                requestRefresh()
             }
         }
     }
@@ -116,7 +116,7 @@ class WallpaperBlurController(
         }
         currentSurface = surface
         if (view.windowVisibility == View.VISIBLE) {
-            refresh()
+            requestRefresh()
         }
     }
 
@@ -129,7 +129,7 @@ class WallpaperBlurController(
         }
         viewportWidth = width
         viewportHeight = height
-        refresh()
+        requestRefresh()
     }
 
     fun setParallaxOffset(offset: Float) {
@@ -146,7 +146,17 @@ class WallpaperBlurController(
         drawerTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
     }
 
+    fun preload() {
+        registerListeners()
+        refresh()
+    }
+
     fun onAttached() {
+        registerListeners()
+        refresh()
+    }
+
+    private fun registerListeners() {
         if (!listenerRegistered) {
             wallpaperManagerCompat.addOnChangeListener(wallpaperChangeListener)
             prefs.enableWallpaperBlur.addListener(preferenceChangeListener)
@@ -157,7 +167,6 @@ class WallpaperBlurController(
             prefs.recentsBlur.addListener(preferenceChangeListener)
             listenerRegistered = true
         }
-        refresh()
     }
 
     fun onDetached() {
@@ -181,6 +190,23 @@ class WallpaperBlurController(
     }
 
     fun refresh() {
+        // A persistent preload is already running. Avoid cancelling it just because the view
+        // became attached/visible or the activity resumed.
+        if (stateJob?.isActive == true) {
+            return
+        }
+        refreshInternal()
+    }
+
+    private fun requestRefresh() {
+        if (stateJob?.isActive == true) {
+            pendingStateRefresh = true
+            return
+        }
+        refreshInternal()
+    }
+
+    private fun refreshInternal() {
         val surface = currentSurface
         // While the app drawer is open, keep the home blur on the root view; the drawer blur is
         // rendered by the scrim instead.

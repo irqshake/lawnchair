@@ -266,9 +266,6 @@ class WallpaperBlurController(
         }
 
         cancelBitmap()
-        if (appliedKey != key) {
-            clearBackground()
-        }
 
         pendingKey = key
         val request = ++requestId

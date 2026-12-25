@@ -110,6 +110,8 @@ import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.ui.StretchRecyclerViewContainer;
 import app.lawnchair.util.PreferenceCache;
+import app.lawnchair.views.LawnchairScrimView;
+import app.lawnchair.wallpaper.ParallaxBitmapDrawable;
 
 /**
  * All apps container view with search support for use in a dragging activity.
@@ -1091,11 +1093,19 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mBottomSheetBackground.setVisibility(visibility);
             invalidateHeader();
         }
+        updateScrimBlurBottomSheetMode();
         // Note: For tablets, the opaque background and header protection are added in
         // drawOnScrim.
         // For the taskbar entrypoint, the scrim is drawn by its abstract slide in view
         // container,
         // so its header protection is derived from this scrim instead.
+    }
+
+    private void updateScrimBlurBottomSheetMode() {
+        if (mScrimView instanceof LawnchairScrimView) {
+            ((LawnchairScrimView) mScrimView).setBlurDrawnInBottomSheet(
+                    mBottomSheetBackground.getVisibility() == VISIBLE);
+        }
     }
 
     private void setBottomSheetAlpha(float alpha) {
@@ -1493,6 +1503,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public void setScrimView(ScrimView scrimView) {
         mScrimView = scrimView;
+        updateScrimBlurBottomSheetMode();
     }
 
     @Override
@@ -1512,9 +1523,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         final float bottomWithOffset = panel.getBottom() + bottomOffsetPx;
         // Draw full background panel for tablets.
         if (hasBottomSheet) {
-            mHeaderPaint.setColor(mBottomSheetBackgroundColor);
-            mHeaderPaint.setAlpha((int) (255 * mBottomSheetAlpha));
-
             mTmpRectF.set(
                     leftWithScale,
                     topWithScale,
@@ -1522,7 +1530,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     bottomWithOffset);
             mTmpPath.reset();
             mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-            canvas.drawPath(mTmpPath, mHeaderPaint);
+
+            ParallaxBitmapDrawable blurDrawable = null;
+            if (mScrimView instanceof LawnchairScrimView) {
+                LawnchairScrimView scrim = (LawnchairScrimView) mScrimView;
+                if (scrim.isBlurBackgroundActive()) {
+                    blurDrawable = scrim.getBlurDrawable();
+                }
+            }
+            if (blurDrawable != null) {
+                blurDrawable.setAlpha(Math.round(255 * mBottomSheetAlpha));
+                canvas.save();
+                canvas.clipPath(mTmpPath);
+                blurDrawable.draw(canvas);
+                canvas.restore();
+            } else {
+                mHeaderPaint.setColor(mBottomSheetBackgroundColor);
+                mHeaderPaint.setAlpha((int) (255 * mBottomSheetAlpha));
+                canvas.drawPath(mTmpPath, mHeaderPaint);
+            }
         }
 
         if (DEBUG_HEADER_PROTECTION) {

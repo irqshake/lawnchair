@@ -1,12 +1,16 @@
 package app.lawnchair.views
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.util.AttributeSet
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.wallpaper.ParallaxBitmapDrawable
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.states.HintState
+import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.uioverrides.states.AllAppsState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.launcher3.util.SystemUiController
@@ -18,6 +22,31 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
 
     private var drawerOpacity = 0f
     private var recentsBackgroundOpacity = 1f
+    private var appDrawerBlurEnabled = false
+    private var logicalBackgroundColor = Color.TRANSPARENT
+    private var blurDrawable: ParallaxBitmapDrawable? = null
+    private var blurDrawnInBottomSheet = false
+    private var stateListenerRegistered = false
+
+    private val stateListener = object : StateManager.StateListener<LauncherState> {
+        override fun onStateTransitionStart(toState: LauncherState) {
+            syncBackgroundWithState()
+        }
+
+        override fun onStateTransitionComplete(finalState: LauncherState) {
+            syncBackgroundWithState()
+        }
+    }
+
+    private val isAppDrawerSurface: Boolean
+        get() {
+            val stateManager = (context as? Launcher)?.stateManager ?: return false
+            return stateManager.state is AllAppsState ||
+                stateManager.currentStableState is AllAppsState
+        }
+
+    private val usesBlurBackground: Boolean
+        get() = appDrawerBlurEnabled && isAppDrawerSurface
 
     private val activeOpacity: Float
         get() = when {
@@ -38,15 +67,151 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         pm.recentsBackgroundOpacity.subscribeValues(this) {
             recentsBackgroundOpacity = it
         }
+        pm.enableAppDrawerBlur.subscribeValues(this) { enabled ->
+            val changed = appDrawerBlurEnabled != enabled
+            appDrawerBlurEnabled = enabled
+            if (changed && isAttachedToWindow) {
+                refreshBackgroundAfterBlurToggle()
+            }
+        }
+    }
+
+    private fun refreshBackgroundAfterBlurToggle() {
+        val launcher = context as? Launcher
+        val stateManager = launcher?.stateManager
+        if (launcher != null && stateManager != null &&
+            isAppDrawerSurface && !stateManager.isInTransition
+        ) {
+            val color = stateManager.state?.getWorkspaceScrimColor(launcher)
+            if (color != null) {
+                setBackgroundColor(color)
+                return
+            }
+        }
+        syncBackgroundWithState()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!stateListenerRegistered) {
+            (context as? Launcher)?.stateManager?.let { stateManager ->
+                stateManager.addStateListener(stateListener)
+                stateListenerRegistered = true
+            }
+        }
+        syncBackgroundWithState()
+    }
+
+    override fun onDetachedFromWindow() {
+        if (stateListenerRegistered) {
+            (context as? Launcher)?.stateManager?.removeStateListener(stateListener)
+            stateListenerRegistered = false
+        }
+        super.onDetachedFromWindow()
+    }
+
+    private fun syncBackgroundWithState() {
+        if (usesBlurBackground) {
+            super.setBackgroundColor(Color.TRANSPARENT)
+        } else {
+            super.setBackgroundColor(logicalBackgroundColor)
+        }
+        updateBlurAppearance()
+        updateSysUiColors()
+        dispatchVisibilityListenersIfNeeded()
+    }
+
+    override fun setBackgroundColor(color: Int) {
+        logicalBackgroundColor = color
+        if (usesBlurBackground) {
+            // The blurred wallpaper is drawn separately, so keep the framework background
+            // transparent.
+            super.setBackgroundColor(Color.TRANSPARENT)
+        } else {
+            super.setBackgroundColor(color)
+        }
+        updateBlurAppearance()
+        updateSysUiColors()
+        dispatchVisibilityListenersIfNeeded()
+        if (usesBlurBackground) {
+            invalidate()
+        }
+    }
+
+    override fun getBackgroundColor(): Int = logicalBackgroundColor
+
+    override fun isBackgroundOpaque(): Boolean {
+        if (!usesBlurBackground) {
+            return Color.alpha(logicalBackgroundColor) == 255
+        }
+        return blurDrawable != null &&
+            !blurDrawnInBottomSheet &&
+            Color.alpha(logicalBackgroundColor) == 255
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        blurDrawable?.setBounds(0, 0, w, h)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (usesBlurBackground && !blurDrawnInBottomSheet) {
+            blurDrawable?.draw(canvas)
+        }
+        super.onDraw(canvas)
+    }
+
+    fun setBlurDrawable(drawable: ParallaxBitmapDrawable?) {
+        if (blurDrawable === drawable) {
+            updateBlurAppearance()
+            return
+        }
+        blurDrawable = drawable
+        if (drawable != null) {
+            drawable.setBounds(0, 0, width, height)
+        }
+        updateBlurAppearance()
+        invalidate()
+        invalidateDrawingController()
+    }
+
+    fun getBlurDrawable(): ParallaxBitmapDrawable? = blurDrawable
+
+    fun isBlurBackgroundActive(): Boolean = usesBlurBackground
+
+    fun setBlurDrawnInBottomSheet(drawInBottomSheet: Boolean) {
+        if (blurDrawnInBottomSheet == drawInBottomSheet) {
+            return
+        }
+        blurDrawnInBottomSheet = drawInBottomSheet
+        updateBlurAppearance()
+        invalidate()
+    }
+
+    private fun updateBlurAppearance() {
+        val drawable = blurDrawable
+        if (drawable != null) {
+            drawable.alpha = when {
+                !usesBlurBackground -> 0
+                blurDrawnInBottomSheet -> 255
+                else -> Color.alpha(logicalBackgroundColor)
+            }
+            if (blurDrawnInBottomSheet) {
+                invalidateDrawingController()
+            } else {
+                invalidate()
+            }
+        }
+        dispatchVisibilityListenersIfNeeded()
     }
 
     override fun updateSysUiColors() {
         val threshold = STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD
-        val opacity = activeOpacity
+        val opacity = if (usesBlurBackground) 1f else activeOpacity
         val forceChange = visibility == VISIBLE &&
             alpha > threshold &&
             opacity > 0f &&
-            Color.alpha(mBackgroundColor) / (255f * opacity) > threshold
+            Color.alpha(logicalBackgroundColor) / (255f * opacity) > threshold
         with(systemUiController) {
             if (forceChange) {
                 updateUiState(SystemUiController.UI_STATE_SCRIM_VIEW, !isScrimDark)
@@ -56,7 +221,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         }
     }
 
-    override fun isScrimDark() = if (activeOpacity <= 0.3f) {
+    override fun isScrimDark(): Boolean = if (usesBlurBackground || activeOpacity <= 0.3f) {
         !Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)
     } else {
         super.isScrimDark()

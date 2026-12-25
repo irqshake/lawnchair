@@ -56,7 +56,7 @@ class PreferenceManager private constructor(private val context: Context) :
     val folderRows = IdpIntPref("pref_folderRows", { numFolderRows[INDEX_DEFAULT] }, reloadGrid)
 
     val drawerOpacity = FloatPref("pref_drawerOpacity", 1F, recreate)
-    val enableAppDrawerBlur = BoolPref("pref_enableAppDrawerBlur", false)
+    val enableAppDrawerBlur = BoolPref("pref_enableAppDrawerBlur", false, recreate)
     val appDrawerBlur = IntPref("pref_appDrawerBlur", 25)
     val coloredBackgroundLightness = FloatPref("pref_coloredBackgroundLightness", 0.9F, recreate)
     val feedProvider = StringPref("pref_feedProvider", "")
@@ -153,11 +153,15 @@ class PreferenceManager private constructor(private val context: Context) :
                     hotseatColumns.set(gridState.hotseatCount)
                 }
             }
+            if (oldVersion < 3 && enableAppDrawerBlur.get() && drawerOpacity.get() == 0f) {
+                // Older builds forced drawer opacity to 0 when app drawer blur was enabled.
+                drawerOpacity.set(1f)
+            }
         }
     }
 
     companion object {
-        private const val CURRENT_VERSION = 2
+        private const val CURRENT_VERSION = 3
 
         @JvmField
         val INSTANCE = MainThreadInitializedObject(::PreferenceManager)

@@ -109,7 +109,6 @@ fun AppDrawerPreferences(
                 label = stringResource(id = R.string.app_drawer_blur),
                 onEnable = {
                     enableDrawerBlur.onChange(true)
-                    prefs.drawerOpacity.set(0f)
                 },
             )
             SwitchPreference(

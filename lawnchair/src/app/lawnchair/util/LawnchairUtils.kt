@@ -142,8 +142,8 @@ fun supportsRoundedCornersOnWindows(context: Context): Boolean {
 
 fun overrideAllAppsTextColor(textView: TextView) {
     val context = textView.context
-    val opacity = PreferenceManager.getInstance(context).drawerOpacity.get()
-    if (opacity <= 0.3f) {
+    val prefs = PreferenceManager.getInstance(context)
+    if (prefs.enableAppDrawerBlur.get() || prefs.drawerOpacity.get() <= 0.3f) {
         textView.setTextColor(Themes.getAttrColor(context, R.attr.allAppsAlternateTextColor))
     }
 }
@@ -178,7 +178,10 @@ fun getFolderBackgroundAlpha(context: Context): Int {
 }
 
 fun getAllAppsScrimColor(context: Context): Int {
-    val opacity = PreferenceManager.getInstance(context).drawerOpacity.get()
+    val prefs = PreferenceManager.getInstance(context)
+    // In blur mode the blurred wallpaper replaces the drawer background, so the scrim must be
+    // fully opaque at rest regardless of the legacy drawer opacity preference.
+    val opacity = if (prefs.enableAppDrawerBlur.get()) 1f else prefs.drawerOpacity.get()
     val prefs2 = PreferenceManager2.getInstance(context)
     var scrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context)
     val colorOptions: ColorOption = prefs2.appDrawerBackgroundColor.cached()

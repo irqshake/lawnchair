@@ -30,7 +30,7 @@ import kotlin.math.max
  * Draws an oversized blurred wallpaper bitmap, shifted horizontally to mirror the system
  * wallpaper parallax offset.
  */
-internal class ParallaxBitmapDrawable(
+class ParallaxBitmapDrawable(
     private val bitmap: Bitmap,
 ) : Drawable() {
 

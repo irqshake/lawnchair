@@ -28,6 +28,8 @@ import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
+import app.lawnchair.views.LawnchairScrimView
+import com.android.launcher3.R
 import com.android.launcher3.uioverrides.states.AllAppsState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.quickstep.RecentsActivity
@@ -42,8 +44,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Applies the pre-blurred system wallpaper to the launcher root view and keeps the cached copy in
- * sync with wallpaper and surface changes.
+ * Applies the pre-blurred system wallpaper to the launcher root view (home and recents) or to the
+ * app drawer scrim, and keeps the cached copies in sync with wallpaper and surface changes.
  */
 class WallpaperBlurController(
     context: Context,
@@ -57,6 +59,14 @@ class WallpaperBlurController(
         RECENTS,
     }
 
+    private class BlurTarget {
+        var appliedKey: String? = null
+        var appliedDrawable: ParallaxBitmapDrawable? = null
+        var pendingKey: String? = null
+        var pendingJob: Job? = null
+        var requestId = 0L
+    }
+
     private val appContext = context.applicationContext
     private val isRecentsActivity = context is RecentsActivity
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -64,6 +74,8 @@ class WallpaperBlurController(
     private val wallpaperManagerCompat = WallpaperManagerCompat.INSTANCE.get(appContext)
     private val fileAccessManager = FileAccessManager.getInstance(appContext)
     private val cache = BlurredWallpaperCache(appContext)
+    private val rootTarget = BlurTarget()
+    private val drawerTarget = BlurTarget()
 
     private val wallpaperChangeListener = object : WallpaperManagerCompat.OnColorsChangedListener {
         override fun onColorsChanged() {
@@ -90,13 +102,12 @@ class WallpaperBlurController(
     private var viewportWidth = 0
     private var viewportHeight = 0
     private var parallaxOffset = 0f
-    private var appliedKey: String? = null
-    private var pendingKey: String? = null
-    private var pendingJob: Job? = null
     private var stateJob: Job? = null
     private var stateRequestId = 0L
     private var pendingStateRefresh = false
-    private var requestId = 0L
+
+    private val drawerScrimView: LawnchairScrimView?
+        get() = view.findViewById<View>(R.id.scrim_view) as? LawnchairScrimView
 
     fun onActivityStateChanged(state: Any?) {
         val surface = resolveSurface(state)
@@ -131,7 +142,8 @@ class WallpaperBlurController(
             return
         }
         parallaxOffset = clampedOffset
-        (view.background as? ParallaxBitmapDrawable)?.setParallaxOffset(clampedOffset)
+        rootTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
+        drawerTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
     }
 
     fun onAttached() {
@@ -170,9 +182,24 @@ class WallpaperBlurController(
 
     fun refresh() {
         val surface = currentSurface
-        if (!isBlurEnabled(surface)) {
+        // While the app drawer is open, keep the home blur on the root view; the drawer blur is
+        // rendered by the scrim instead.
+        val rootSurface = if (surface == BlurSurface.APP_DRAWER) BlurSurface.HOME else surface
+        val rootEnabled = isBlurEnabled(rootSurface)
+        val drawerEnabled = !isRecentsActivity &&
+            isBlurEnabled(BlurSurface.APP_DRAWER) &&
+            drawerScrimView != null
+
+        if (!rootEnabled) {
+            cancelTarget(rootTarget)
+            clearTarget(rootTarget)
+        }
+        if (!drawerEnabled) {
+            cancelTarget(drawerTarget)
+            clearTarget(drawerTarget)
+        }
+        if (!rootEnabled && !drawerEnabled) {
             cancelPending()
-            clearBackground()
             return
         }
         if (viewportWidth <= 0 || viewportHeight <= 0) {
@@ -239,14 +266,26 @@ class WallpaperBlurController(
     }
 
     private fun handleResolvedState(surface: BlurSurface, state: ResolvedWallpaperState) {
-        if (!isBlurEnabled(surface)) {
-            cancelBitmap()
-            clearBackground()
+        val rootSurface = if (surface == BlurSurface.APP_DRAWER) BlurSurface.HOME else surface
+        reconcileTarget(rootTarget, rootSurface, state)
+        if (!isRecentsActivity) {
+            reconcileTarget(drawerTarget, BlurSurface.APP_DRAWER, state)
+        }
+    }
+
+    private fun reconcileTarget(
+        target: BlurTarget,
+        surface: BlurSurface,
+        state: ResolvedWallpaperState,
+    ) {
+        if (target === drawerTarget && drawerScrimView == null) {
+            cancelTarget(target)
+            clearTarget(target)
             return
         }
-        if (state.isLiveWallpaper) {
-            cancelBitmap()
-            clearBackground()
+        if (!isBlurEnabled(surface) || state.isLiveWallpaper) {
+            cancelTarget(target)
+            clearTarget(target)
             return
         }
         val wallpaperId = state.wallpaperId ?: return
@@ -258,18 +297,18 @@ class WallpaperBlurController(
         val radius = blurRadius(surface)
         val key = cache.buildKey(wallpaperId, width, height, radius)
 
-        if (key == appliedKey && view.background is ParallaxBitmapDrawable) {
+        if (key == target.appliedKey && isInstalled(target)) {
             return
         }
-        if (key == pendingKey && pendingJob?.isActive == true) {
+        if (key == target.pendingKey && target.pendingJob?.isActive == true) {
             return
         }
 
-        cancelBitmap()
+        cancelTarget(target)
 
-        pendingKey = key
-        val request = ++requestId
-        pendingJob = scope.launch {
+        target.pendingKey = key
+        val request = ++target.requestId
+        target.pendingJob = scope.launch {
             try {
                 var bitmap = withContext(Dispatchers.IO) { cache.load(key) }
                 if (bitmap == null) {
@@ -281,7 +320,8 @@ class WallpaperBlurController(
                         if (wallpaperManager.wallpaperInfo != null) {
                             null
                         } else {
-                            cache.generateAndSave(
+                            // Another target may have generated the same key while waiting here.
+                            cache.load(key) ?: cache.generateAndSave(
                                 key,
                                 width,
                                 height,
@@ -292,8 +332,8 @@ class WallpaperBlurController(
                     }
                 }
                 if (bitmap != null) {
-                    if (requestId == request && pendingKey == key) {
-                        applyBitmap(key, bitmap)
+                    if (target.requestId == request && target.pendingKey == key) {
+                        applyBitmap(target, key, bitmap)
                     } else {
                         bitmap.recycle()
                     }
@@ -303,9 +343,9 @@ class WallpaperBlurController(
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to prepare blurred wallpaper", t)
             } finally {
-                if (requestId == request) {
-                    pendingKey = null
-                    pendingJob = null
+                if (target.requestId == request) {
+                    target.pendingKey = null
+                    target.pendingJob = null
                 }
             }
         }
@@ -335,30 +375,65 @@ class WallpaperBlurController(
         BlurSurface.RECENTS -> prefs.recentsBlur.get()
     }
 
-    private fun applyBitmap(key: String, bitmap: Bitmap) {
+    private fun isInstalled(target: BlurTarget): Boolean {
+        val drawable = target.appliedDrawable ?: return false
+        return if (target === rootTarget) {
+            view.background === drawable
+        } else {
+            drawerScrimView?.getBlurDrawable() === drawable
+        }
+    }
+
+    private fun applyBitmap(target: BlurTarget, key: String, bitmap: Bitmap) {
         val drawable = ParallaxBitmapDrawable(bitmap).apply {
             setParallaxOffset(parallaxOffset)
         }
-        val oldBackground = view.background
-        view.background = drawable
-        (oldBackground as? ParallaxBitmapDrawable)?.recycleBitmap()
-        appliedKey = key
-    }
-
-    private fun clearBackground() {
-        if (appliedKey != null || view.background is ParallaxBitmapDrawable) {
+        val oldDrawable = target.appliedDrawable
+        if (target === rootTarget) {
             val oldBackground = view.background
-            view.background = null
+            view.background = drawable
             (oldBackground as? ParallaxBitmapDrawable)?.recycleBitmap()
+        } else {
+            val scrim = drawerScrimView
+            if (scrim == null) {
+                drawable.recycleBitmap()
+                return
+            }
+            scrim.setBlurDrawable(drawable)
         }
-        appliedKey = null
+        oldDrawable?.recycleBitmap()
+        target.appliedDrawable = drawable
+        target.appliedKey = key
     }
 
-    private fun cancelBitmap() {
-        requestId++
-        pendingJob?.cancel()
-        pendingJob = null
-        pendingKey = null
+    private fun clearTarget(target: BlurTarget) {
+        val oldDrawable = target.appliedDrawable
+        target.appliedDrawable = null
+        target.appliedKey = null
+        if (target === rootTarget) {
+            val oldBackground = view.background
+            if (oldBackground is ParallaxBitmapDrawable) {
+                view.background = null
+                oldBackground.recycleBitmap()
+            }
+        } else {
+            val scrim = drawerScrimView
+            if (scrim != null) {
+                val installed = scrim.getBlurDrawable()
+                if (installed != null) {
+                    scrim.setBlurDrawable(null)
+                    installed.recycleBitmap()
+                }
+            }
+        }
+        oldDrawable?.recycleBitmap()
+    }
+
+    private fun cancelTarget(target: BlurTarget) {
+        target.requestId++
+        target.pendingJob?.cancel()
+        target.pendingJob = null
+        target.pendingKey = null
     }
 
     private fun cancelPending() {
@@ -366,7 +441,8 @@ class WallpaperBlurController(
         pendingStateRefresh = false
         stateJob?.cancel()
         stateJob = null
-        cancelBitmap()
+        cancelTarget(rootTarget)
+        cancelTarget(drawerTarget)
     }
 
     companion object {

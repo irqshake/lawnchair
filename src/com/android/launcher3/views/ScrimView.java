@@ -104,7 +104,11 @@ public class ScrimView extends View implements Insettable {
     }
 
     public boolean isFullyOpaque() {
-        return mIsVisible && getAlpha() == 1 && Color.alpha(mBackgroundColor) == 255;
+        return mIsVisible && getAlpha() == 1 && isBackgroundOpaque();
+    }
+
+    protected boolean isBackgroundOpaque() {
+        return Color.alpha(mBackgroundColor) == 255;
     }
 
     @Override
@@ -187,7 +191,7 @@ public class ScrimView extends View implements Insettable {
         }
     }
 
-    private void dispatchVisibilityListenersIfNeeded() {
+    protected void dispatchVisibilityListenersIfNeeded() {
         boolean fullyOpaque = isFullyOpaque();
         if (mLastDispatchedOpaqueness == fullyOpaque) {
             return;

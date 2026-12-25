@@ -64,7 +64,7 @@ public class AnimatedPropertySetter extends PropertySetter {
     @Override
     public Animator setViewBackgroundColor(View view, int color, TimeInterpolator interpolator) {
         if (view == null || (view.getBackground() instanceof ColorDrawable
-                && ((ColorDrawable) view.getBackground()).getColor() == color)) {
+                && VIEW_BACKGROUND_COLOR.get(view) == color)) {
             return NO_OP;
         }
         ObjectAnimator anim = ObjectAnimator.ofArgb(view, VIEW_BACKGROUND_COLOR, color);

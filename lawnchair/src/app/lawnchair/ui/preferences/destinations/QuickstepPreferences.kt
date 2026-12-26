@@ -81,9 +81,6 @@ fun QuickstepPreferences(
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             val recentsEnabled = LawnchairApp.isRecentsEnabled
             val recentsStyleAdapter = prefs2.recentsStyle.getAdapter()
-            val selectedRecentsStyle = recentsStyleAdapter.state.value
-            val recentsStyleDescription = stringResource(id = selectedRecentsStyle.descriptionRes)
-            val recentsStylePlatformNote = stringResource(id = R.string.recents_style_platform_note)
             ListPreference(
                 adapter = recentsStyleAdapter,
                 entries = remember(recentsEnabled) {
@@ -96,11 +93,6 @@ fun QuickstepPreferences(
                     }
                 },
                 label = stringResource(id = R.string.recents_style),
-                description = if (recentsEnabled) {
-                    recentsStyleDescription
-                } else {
-                    "$recentsStyleDescription\n$recentsStylePlatformNote"
-                },
             )
             SliderPreference(
                 label = stringResource(id = R.string.background_opacity),

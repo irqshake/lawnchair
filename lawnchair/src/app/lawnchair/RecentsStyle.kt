@@ -22,32 +22,26 @@ import com.android.launcher3.R
 enum class RecentsStyle(
     val value: String,
     @StringRes val labelRes: Int,
-    @StringRes val descriptionRes: Int,
 ) {
     DEFAULT(
         "default",
         R.string.recents_style_default,
-        R.string.recents_style_default_desc,
     ),
     STACKED(
         "stacked",
         R.string.recents_style_stacked,
-        R.string.recents_style_stacked_desc,
     ),
     ORBIT(
         "orbit",
         R.string.recents_style_orbit,
-        R.string.recents_style_orbit_desc,
     ),
     FANNED_DECK(
         "fanned_deck",
         R.string.recents_style_fanned_deck,
-        R.string.recents_style_fanned_deck_desc,
     ),
     SPOTLIGHT(
         "spotlight",
         R.string.recents_style_spotlight,
-        R.string.recents_style_spotlight_desc,
     ),
     ;
 

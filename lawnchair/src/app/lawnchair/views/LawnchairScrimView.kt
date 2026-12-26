@@ -23,6 +23,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     private var drawerOpacity = 0f
     private var recentsBackgroundOpacity = 1f
     private var appDrawerBlurEnabled = false
+    private var recentsBlurEnabled = false
     private var logicalBackgroundColor = Color.TRANSPARENT
     private var blurDrawable: ParallaxBitmapDrawable? = null
     private var blurDrawnInBottomSheet = false
@@ -45,8 +46,29 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
                 stateManager.currentStableState is AllAppsState
         }
 
-    private val usesBlurBackground: Boolean
+    private val isRecentsSurface: Boolean
+        get() {
+            if (context is RecentsActivity) {
+                return true
+            }
+            val stateManager = (context as? Launcher)?.stateManager ?: return false
+            return stateManager.state is OverviewState ||
+                stateManager.state is HintState ||
+                stateManager.currentStableState is OverviewState ||
+                stateManager.currentStableState is HintState
+        }
+
+    private val appDrawerBlurActive: Boolean
         get() = appDrawerBlurEnabled && isAppDrawerSurface
+
+    private val recentsBlurActive: Boolean
+        get() = recentsBlurEnabled && isRecentsSurface
+
+    private val usesBlurBackground: Boolean
+        get() = appDrawerBlurActive || recentsBlurActive
+
+    private val drawsBlurInBottomSheet: Boolean
+        get() = appDrawerBlurActive && blurDrawnInBottomSheet
 
     private val activeOpacity: Float
         get() = when {
@@ -74,18 +96,36 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
                 refreshBackgroundAfterBlurToggle()
             }
         }
+        pm.enableRecentsBlur.subscribeValues(this) { enabled ->
+            val changed = recentsBlurEnabled != enabled
+            recentsBlurEnabled = enabled
+            if (changed && isAttachedToWindow) {
+                refreshBackgroundAfterBlurToggle()
+            }
+        }
     }
 
     private fun refreshBackgroundAfterBlurToggle() {
         val launcher = context as? Launcher
         val stateManager = launcher?.stateManager
         if (launcher != null && stateManager != null &&
-            isAppDrawerSurface && !stateManager.isInTransition
+            (isAppDrawerSurface || isRecentsSurface) && !stateManager.isInTransition
         ) {
             val color = stateManager.state?.getWorkspaceScrimColor(launcher)
             if (color != null) {
                 setBackgroundColor(color)
                 return
+            }
+        }
+        val recentsActivity = context as? RecentsActivity
+        if (recentsActivity != null) {
+            val recentsStateManager = recentsActivity.stateManager
+            if (recentsStateManager != null && !recentsStateManager.isInTransition) {
+                val color = recentsStateManager.state?.getScrimColor(recentsActivity)
+                if (color != null) {
+                    setBackgroundColor(color)
+                    return
+                }
             }
         }
         syncBackgroundWithState()
@@ -145,7 +185,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
             return Color.alpha(logicalBackgroundColor) == 255
         }
         return blurDrawable != null &&
-            !blurDrawnInBottomSheet &&
+            !drawsBlurInBottomSheet &&
             Color.alpha(logicalBackgroundColor) == 255
     }
 
@@ -155,7 +195,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (usesBlurBackground && !blurDrawnInBottomSheet) {
+        if (usesBlurBackground && !drawsBlurInBottomSheet) {
             blurDrawable?.draw(canvas)
         }
         super.onDraw(canvas)
@@ -177,7 +217,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
 
     fun getBlurDrawable(): ParallaxBitmapDrawable? = blurDrawable
 
-    fun isBlurBackgroundActive(): Boolean = usesBlurBackground
+    fun isBlurBackgroundActive(): Boolean = appDrawerBlurActive
 
     fun setBlurDrawnInBottomSheet(drawInBottomSheet: Boolean) {
         if (blurDrawnInBottomSheet == drawInBottomSheet) {
@@ -193,10 +233,10 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         if (drawable != null) {
             drawable.alpha = when {
                 !usesBlurBackground -> 0
-                blurDrawnInBottomSheet -> 255
+                drawsBlurInBottomSheet -> 255
                 else -> Color.alpha(logicalBackgroundColor)
             }
-            if (blurDrawnInBottomSheet) {
+            if (drawsBlurInBottomSheet) {
                 invalidateDrawingController()
             } else {
                 invalidate()

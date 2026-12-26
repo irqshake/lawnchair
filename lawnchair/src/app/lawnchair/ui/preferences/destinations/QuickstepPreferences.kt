@@ -119,7 +119,6 @@ fun QuickstepPreferences(
                 label = stringResource(id = R.string.recents_blur),
                 onEnable = {
                     enableRecentsBlur.onChange(true)
-                    prefs.recentsBackgroundOpacity.set(0f)
                 },
             )
         }

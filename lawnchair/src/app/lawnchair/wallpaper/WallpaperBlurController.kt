@@ -30,6 +30,7 @@ import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
 import app.lawnchair.views.LawnchairScrimView
 import com.android.launcher3.R
+import com.android.launcher3.states.HintState
 import com.android.launcher3.uioverrides.states.AllAppsState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.quickstep.RecentsActivity
@@ -44,8 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Applies the pre-blurred system wallpaper to the launcher root view (home and recents) or to the
- * app drawer scrim, and keeps the cached copies in sync with wallpaper and surface changes.
+ * Applies the pre-blurred system wallpaper to the launcher root view (home) or to the scrim used by
+ * the app drawer and recents, and keeps the cached copies in sync with wallpaper and surface
+ * changes.
  */
 class WallpaperBlurController(
     context: Context,
@@ -75,7 +77,7 @@ class WallpaperBlurController(
     private val fileAccessManager = FileAccessManager.getInstance(appContext)
     private val cache = BlurredWallpaperCache(appContext)
     private val rootTarget = BlurTarget()
-    private val drawerTarget = BlurTarget()
+    private val scrimTarget = BlurTarget()
 
     private val wallpaperChangeListener = object : WallpaperManagerCompat.OnColorsChangedListener {
         override fun onColorsChanged() {
@@ -106,7 +108,7 @@ class WallpaperBlurController(
     private var stateRequestId = 0L
     private var pendingStateRefresh = false
 
-    private val drawerScrimView: LawnchairScrimView?
+    private val scrimView: LawnchairScrimView?
         get() = view.findViewById<View>(R.id.scrim_view) as? LawnchairScrimView
 
     fun onActivityStateChanged(state: Any?) {
@@ -143,7 +145,7 @@ class WallpaperBlurController(
         }
         parallaxOffset = clampedOffset
         rootTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
-        drawerTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
+        scrimTarget.appliedDrawable?.setParallaxOffset(clampedOffset)
     }
 
     fun preload() {
@@ -208,23 +210,23 @@ class WallpaperBlurController(
 
     private fun refreshInternal() {
         val surface = currentSurface
-        // While the app drawer is open, keep the home blur on the root view; the drawer blur is
+        // Keep the home blur on the root view as the backdrop; app drawer and recents blur are
         // rendered by the scrim instead.
-        val rootSurface = if (surface == BlurSurface.APP_DRAWER) BlurSurface.HOME else surface
-        val rootEnabled = isBlurEnabled(rootSurface)
-        val drawerEnabled = !isRecentsActivity &&
-            isBlurEnabled(BlurSurface.APP_DRAWER) &&
-            drawerScrimView != null
+        val rootEnabled = !isRecentsActivity && isBlurEnabled(BlurSurface.HOME)
+        val scrimSurface = scrimSurfaceFor(surface)
+        val scrimEnabled = scrimSurface != null &&
+            isBlurEnabled(scrimSurface) &&
+            scrimView != null
 
         if (!rootEnabled) {
             cancelTarget(rootTarget)
             clearTarget(rootTarget)
         }
-        if (!drawerEnabled) {
-            cancelTarget(drawerTarget)
-            clearTarget(drawerTarget)
+        if (!scrimEnabled) {
+            cancelTarget(scrimTarget)
+            clearTarget(scrimTarget)
         }
-        if (!rootEnabled && !drawerEnabled) {
+        if (!rootEnabled && !scrimEnabled) {
             cancelPending()
             return
         }
@@ -292,11 +294,22 @@ class WallpaperBlurController(
     }
 
     private fun handleResolvedState(surface: BlurSurface, state: ResolvedWallpaperState) {
-        val rootSurface = if (surface == BlurSurface.APP_DRAWER) BlurSurface.HOME else surface
-        reconcileTarget(rootTarget, rootSurface, state)
         if (!isRecentsActivity) {
-            reconcileTarget(drawerTarget, BlurSurface.APP_DRAWER, state)
+            reconcileTarget(rootTarget, BlurSurface.HOME, state)
         }
+        val scrimSurface = scrimSurfaceFor(surface)
+        if (scrimSurface != null) {
+            reconcileTarget(scrimTarget, scrimSurface, state)
+        } else {
+            cancelTarget(scrimTarget)
+            clearTarget(scrimTarget)
+        }
+    }
+
+    private fun scrimSurfaceFor(surface: BlurSurface): BlurSurface? = when (surface) {
+        BlurSurface.APP_DRAWER -> BlurSurface.APP_DRAWER
+        BlurSurface.RECENTS -> BlurSurface.RECENTS
+        BlurSurface.HOME -> null
     }
 
     private fun reconcileTarget(
@@ -304,7 +317,7 @@ class WallpaperBlurController(
         surface: BlurSurface,
         state: ResolvedWallpaperState,
     ) {
-        if (target === drawerTarget && drawerScrimView == null) {
+        if (target === scrimTarget && scrimView == null) {
             cancelTarget(target)
             clearTarget(target)
             return
@@ -385,7 +398,7 @@ class WallpaperBlurController(
     private fun resolveSurface(state: Any?): BlurSurface = when {
         isRecentsActivity -> BlurSurface.RECENTS
         state is AllAppsState -> BlurSurface.APP_DRAWER
-        state is OverviewState -> BlurSurface.RECENTS
+        state is OverviewState || state is HintState -> BlurSurface.RECENTS
         else -> BlurSurface.HOME
     }
 
@@ -406,7 +419,7 @@ class WallpaperBlurController(
         return if (target === rootTarget) {
             view.background === drawable
         } else {
-            drawerScrimView?.getBlurDrawable() === drawable
+            scrimView?.getBlurDrawable() === drawable
         }
     }
 
@@ -420,7 +433,7 @@ class WallpaperBlurController(
             view.background = drawable
             (oldBackground as? ParallaxBitmapDrawable)?.recycleBitmap()
         } else {
-            val scrim = drawerScrimView
+            val scrim = scrimView
             if (scrim == null) {
                 drawable.recycleBitmap()
                 return
@@ -443,7 +456,7 @@ class WallpaperBlurController(
                 oldBackground.recycleBitmap()
             }
         } else {
-            val scrim = drawerScrimView
+            val scrim = scrimView
             if (scrim != null) {
                 val installed = scrim.getBlurDrawable()
                 if (installed != null) {
@@ -468,7 +481,7 @@ class WallpaperBlurController(
         stateJob?.cancel()
         stateJob = null
         cancelTarget(rootTarget)
-        cancelTarget(drawerTarget)
+        cancelTarget(scrimTarget)
     }
 
     companion object {

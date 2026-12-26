@@ -91,7 +91,10 @@ object ColorTokens {
 
     @JvmField val OverviewScrim = DayNightColorToken(Neutral2_500.setLStar(87.0), Neutral1_800)
         .withPreferences { prefs ->
-            setAlpha(prefs.recentsBackgroundOpacity.get())
+            // In blur mode the blurred wallpaper replaces the recents background, so the scrim
+            // must be fully opaque at rest regardless of the legacy recents opacity preference.
+            val opacity = if (prefs.enableRecentsBlur.get()) 1f else prefs.recentsBackgroundOpacity.get()
+            setAlpha(opacity)
         }
 
     @JvmField val SearchboxHighlight = DayNightColorToken(Neutral2_600.setLStar(98.0), Neutral1_800)

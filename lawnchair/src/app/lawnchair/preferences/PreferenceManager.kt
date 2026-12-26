@@ -157,11 +157,15 @@ class PreferenceManager private constructor(private val context: Context) :
                 // Older builds forced drawer opacity to 0 when app drawer blur was enabled.
                 drawerOpacity.set(1f)
             }
+            if (oldVersion < 4 && enableRecentsBlur.get() && recentsBackgroundOpacity.get() == 0f) {
+                // Older builds forced recents opacity to 0 when recents blur was enabled.
+                recentsBackgroundOpacity.set(1f)
+            }
         }
     }
 
     companion object {
-        private const val CURRENT_VERSION = 3
+        private const val CURRENT_VERSION = 4
 
         @JvmField
         val INSTANCE = MainThreadInitializedObject(::PreferenceManager)

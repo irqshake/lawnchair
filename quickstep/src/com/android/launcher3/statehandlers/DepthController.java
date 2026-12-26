@@ -24,7 +24,6 @@ import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VAL
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
-import android.view.CrossWindowBlurListeners;
 import android.view.View;
 import android.view.ViewRootImpl;
 import android.view.ViewTreeObserver;
@@ -39,7 +38,6 @@ import com.android.launcher3.states.StateAnimationConfig;
 import com.android.quickstep.util.BaseDepthController;
 
 import java.io.PrintWriter;
-import java.util.function.Consumer;
 
 import app.lawnchair.compat.LawnchairQuickstepCompat;
 import app.lawnchair.preferences2.PreferenceManager2;
@@ -52,8 +50,6 @@ public class DepthController extends BaseDepthController implements StateHandler
         BaseActivity.MultiWindowModeChangedListener {
 
     private final ViewTreeObserver.OnDrawListener mOnDrawListener = this::onLauncherDraw;
-
-    private final Consumer<Boolean> mCrossWindowBlurListener = this::setCrossWindowBlursEnabled;
 
     private final Runnable mOpaquenessListener = this::applyDepthAndBlur;
 
@@ -89,12 +85,6 @@ public class DepthController extends BaseDepthController implements StateHandler
             mOnAttachListener = new View.OnAttachStateChangeListener() {
                 @Override
                 public void onViewAttachedToWindow(View view) {
-                    try {
-                        CrossWindowBlurListeners.getInstance().addListener(mLauncher.getMainExecutor(),
-                                mCrossWindowBlurListener);
-                    } catch (Throwable t) {
-                        // Ignore
-                    }
                     mLauncher.getScrimView().addOpaquenessListener(mOpaquenessListener);
 
                     // To handle the case where window token is invalid during last setDepth call.
@@ -126,13 +116,6 @@ public class DepthController extends BaseDepthController implements StateHandler
     }
 
     private void removeSecondaryListeners() {
-        if (mCrossWindowBlurListener != null) {
-            try {
-                CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
-            } catch (Throwable t) {
-                // Ignore
-            }
-        }
         if (mOpaquenessListener != null) {
             mLauncher.getScrimView().removeOpaquenessListener(mOpaquenessListener);
         }
@@ -212,12 +195,9 @@ public class DepthController extends BaseDepthController implements StateHandler
 
     public void dump(String prefix, PrintWriter writer) {
         writer.println(prefix + "DepthController");
-        writer.println(prefix + "\tmMaxBlurRadius=" + mMaxBlurRadius);
-        writer.println(prefix + "\tmCrossWindowBlursEnabled=" + mCrossWindowBlursEnabled);
         writer.println(prefix + "\tmSurface=" + mSurface);
         writer.println(prefix + "\tmStateDepth=" + stateDepth.getValue());
         writer.println(prefix + "\tmWidgetDepth=" + widgetDepth.getValue());
-        writer.println(prefix + "\tmCurrentBlur=" + mCurrentBlur);
         writer.println(prefix + "\tmInEarlyWakeUp=" + mInEarlyWakeUp);
         writer.println(prefix + "\tmIgnoreStateChangesDuringMultiWindowAnimation="
                 + mIgnoreStateChangesDuringMultiWindowAnimation);

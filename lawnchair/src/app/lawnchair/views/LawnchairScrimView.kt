@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.util.AttributeSet
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.wallpaper.ParallaxBitmapDrawable
+import app.lawnchair.wallpaper.isRecentsBlurSurfaceState
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
@@ -35,7 +36,9 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         }
 
         override fun onStateTransitionComplete(finalState: LauncherState) {
-            syncBackgroundWithState()
+            if (!applyStateBackgroundColor()) {
+                syncBackgroundWithState()
+            }
         }
     }
 
@@ -52,10 +55,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
                 return true
             }
             val stateManager = (context as? Launcher)?.stateManager ?: return false
-            return stateManager.state is OverviewState ||
-                stateManager.state is HintState ||
-                stateManager.currentStableState is OverviewState ||
-                stateManager.currentStableState is HintState
+            return isRecentsBlurSurfaceState(stateManager.state)
         }
 
     private val appDrawerBlurActive: Boolean
@@ -106,29 +106,36 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     }
 
     private fun refreshBackgroundAfterBlurToggle() {
+        if (!isInTransition() && applyStateBackgroundColor()) {
+            return
+        }
+        syncBackgroundWithState()
+    }
+
+    private fun isInTransition(): Boolean = when (val ctx = context) {
+        is Launcher -> ctx.stateManager?.isInTransition == true
+        is RecentsActivity -> ctx.stateManager?.isInTransition == true
+        else -> false
+    }
+
+    private fun resolveStateBackgroundColor(): Int? {
         val launcher = context as? Launcher
-        val stateManager = launcher?.stateManager
-        if (launcher != null && stateManager != null &&
-            (isAppDrawerSurface || isRecentsSurface) && !stateManager.isInTransition
-        ) {
-            val color = stateManager.state?.getWorkspaceScrimColor(launcher)
-            if (color != null) {
-                setBackgroundColor(color)
-                return
-            }
+        if (launcher != null) {
+            val state = launcher.stateManager?.state ?: return null
+            return state.getWorkspaceScrimColor(launcher)
         }
         val recentsActivity = context as? RecentsActivity
         if (recentsActivity != null) {
-            val recentsStateManager = recentsActivity.stateManager
-            if (recentsStateManager != null && !recentsStateManager.isInTransition) {
-                val color = recentsStateManager.state?.getScrimColor(recentsActivity)
-                if (color != null) {
-                    setBackgroundColor(color)
-                    return
-                }
-            }
+            val state = recentsActivity.stateManager?.state ?: return null
+            return state.getScrimColor(recentsActivity)
         }
-        syncBackgroundWithState()
+        return null
+    }
+
+    private fun applyStateBackgroundColor(): Boolean {
+        val color = resolveStateBackgroundColor() ?: return false
+        setBackgroundColor(color)
+        return true
     }
 
     override fun onAttachedToWindow() {
@@ -139,7 +146,9 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
                 stateListenerRegistered = true
             }
         }
-        syncBackgroundWithState()
+        if (isInTransition() || !applyStateBackgroundColor()) {
+            syncBackgroundWithState()
+        }
     }
 
     override fun onDetachedFromWindow() {

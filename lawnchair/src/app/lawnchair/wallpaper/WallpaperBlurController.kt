@@ -30,8 +30,8 @@ import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
 import app.lawnchair.views.LawnchairScrimView
 import com.android.launcher3.R
-import com.android.launcher3.states.HintState
 import com.android.launcher3.uioverrides.states.AllAppsState
+import com.android.launcher3.uioverrides.states.BackgroundAppState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.quickstep.RecentsActivity
 import java.util.concurrent.Executors
@@ -398,7 +398,7 @@ class WallpaperBlurController(
     private fun resolveSurface(state: Any?): BlurSurface = when {
         isRecentsActivity -> BlurSurface.RECENTS
         state is AllAppsState -> BlurSurface.APP_DRAWER
-        state is OverviewState || state is HintState -> BlurSurface.RECENTS
+        isRecentsBlurSurfaceState(state) -> BlurSurface.RECENTS
         else -> BlurSurface.HOME
     }
 
@@ -497,3 +497,11 @@ class WallpaperBlurController(
         }.asCoroutineDispatcher()
     }
 }
+
+/**
+ * States that show the interactive recents screen with the scrim-rendered blur background.
+ * Background app and quick-switch states still extend OverviewState, but the launcher is behind an
+ * app there and must not use the recents background.
+ */
+internal fun isRecentsBlurSurfaceState(state: Any?): Boolean =
+    state is OverviewState && state !is BackgroundAppState

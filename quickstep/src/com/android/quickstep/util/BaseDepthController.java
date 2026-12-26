@@ -25,7 +25,6 @@ import android.view.AttachedSurfaceControl;
 import android.view.SurfaceControl;
 
 import com.android.launcher3.Launcher;
-import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
@@ -64,12 +63,7 @@ public class BaseDepthController {
     /** Property to set the depth for widget picker. */
     public final MultiProperty widgetDepth;
 
-    /**
-     * Blur radius when completely zoomed out, in pixels.
-     */
-    protected final int mMaxBlurRadius;
     protected final WallpaperManager mWallpaperManager;
-    protected boolean mCrossWindowBlursEnabled;
 
     /**
      * Ratio from 0 to 1, where 0 is fully zoomed out, and 1 is zoomed in.
@@ -92,11 +86,6 @@ public class BaseDepthController {
     protected boolean mPauseBlurs;
 
     /**
-     * Last blur value, in pixels, that was applied.
-     * For debugging purposes.
-     */
-    protected int mCurrentBlur;
-    /**
      * If we requested early wake-up offsets to SurfaceFlinger.
      */
     protected boolean mInEarlyWakeUp;
@@ -107,18 +96,12 @@ public class BaseDepthController {
 
     public BaseDepthController(Launcher activity) {
         mLauncher = activity;
-        mMaxBlurRadius = activity.getResources().getInteger(R.integer.max_depth_blur_radius);
         mWallpaperManager = activity.getSystemService(WallpaperManager.class);
 
         MultiPropertyFactory<BaseDepthController> depthProperty = new MultiPropertyFactory<>(this, DEPTH,
                 DEPTH_INDEX_COUNT, Float::max);
         stateDepth = depthProperty.get(DEPTH_INDEX_STATE_TRANSITION);
         widgetDepth = depthProperty.get(DEPTH_INDEX_WIDGET);
-    }
-
-    protected void setCrossWindowBlursEnabled(boolean isEnabled) {
-        mCrossWindowBlursEnabled = isEnabled;
-        applyDepthAndBlur();
     }
 
     public void setHasContentBehindLauncher(boolean hasContentBehindLauncher) {
@@ -154,7 +137,7 @@ public class BaseDepthController {
             return;
         }
         if (mSurface == null) {
-            Log.d(TAG, "mSurface is null and mCurrentBlur is: " + mCurrentBlur);
+            Log.d(TAG, "mSurface is null");
             return;
         }
         if (!mSurface.isValid()) {
@@ -167,22 +150,14 @@ public class BaseDepthController {
         boolean hasOpaqueBg = mLauncher.getScrimView().isFullyOpaque();
         boolean isSurfaceOpaque = !mHasContentBehindLauncher && hasOpaqueBg && !mPauseBlurs;
 
-        float blurAmount;
-        if (enableScalingRevealHomeAnimation()) {
-            blurAmount = mapDepthToBlur(depth);
-        } else {
-            blurAmount = depth;
-        }
-        mCurrentBlur = !mCrossWindowBlursEnabled || hasOpaqueBg || mPauseBlurs
-                ? 0
-                : (int) (blurAmount * mMaxBlurRadius);
-
         AttachedSurfaceControl rootSurfaceControl = mLauncher.getRootView().getRootSurfaceControl();
         if (rootSurfaceControl == null) {
             return;
         }
+        // Wallpaper blur is rendered by Lawnchair itself; keep SurfaceFlinger blur disabled to
+        // avoid its overhead and cross-window blur leaking into live-tile app surfaces.
         SurfaceControl.Transaction transaction = mTransaction
-                .setBackgroundBlurRadius(mSurface, mCurrentBlur)
+                .setBackgroundBlurRadius(mSurface, 0)
                 .setOpaque(mSurface, isSurfaceOpaque);
 
         // Set early wake-up flags when we know we're executing an expensive operation,
@@ -223,13 +198,5 @@ public class BaseDepthController {
                     + "\n\tmSurface: " + mSurface);
             applyDepthAndBlur();
         }
-    }
-
-    /**
-     * Maps depth values to blur amounts as a percentage of the max blur.
-     * The blur percentage grows linearly with depth, and maxes out at 30% depth.
-     */
-    private static float mapDepthToBlur(float depth) {
-        return Math.min(3 * depth, 1f);
     }
 }

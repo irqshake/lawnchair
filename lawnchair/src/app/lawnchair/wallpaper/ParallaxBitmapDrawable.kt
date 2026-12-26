@@ -47,12 +47,6 @@ class ParallaxBitmapDrawable(
         }
     }
 
-    fun recycleBitmap() {
-        if (!bitmap.isRecycled) {
-            bitmap.recycle()
-        }
-    }
-
     override fun draw(canvas: Canvas) {
         val bounds = bounds
         if (bounds.isEmpty || bitmap.isRecycled) {

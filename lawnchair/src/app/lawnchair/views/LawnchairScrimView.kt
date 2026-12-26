@@ -228,6 +228,14 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
 
     fun isBlurBackgroundActive(): Boolean = appDrawerBlurActive
 
+    fun isBlurBackgroundOpaque(): Boolean =
+        usesBlurBackground &&
+            !isInTransition() &&
+            !drawsBlurInBottomSheet &&
+            alpha == 1f &&
+            blurDrawable != null &&
+            Color.alpha(logicalBackgroundColor) == 255
+
     fun setBlurDrawnInBottomSheet(drawInBottomSheet: Boolean) {
         if (blurDrawnInBottomSheet == drawInBottomSheet) {
             return

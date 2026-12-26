@@ -79,7 +79,7 @@ public class LauncherRootView extends InsettableFrameLayout {
 
             @Override
             public void onStateTransitionComplete(Object finalState) {
-                mWallpaperBlurController.onActivityStateChanged(finalState);
+                mWallpaperBlurController.onActivityStateSettled(finalState);
             }
         };
         DeviceProfile display = mActivity.getDeviceProfile();

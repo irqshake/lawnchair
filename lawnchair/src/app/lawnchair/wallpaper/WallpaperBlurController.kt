@@ -145,6 +145,7 @@ class WallpaperBlurController(
         view.post {
             if (currentSurface == surface && view.windowVisibility == View.VISIBLE) {
                 releaseRootBackdropIfCovered()
+                releaseScrimBackdropIfHomeSettled()
             }
         }
     }
@@ -243,9 +244,10 @@ class WallpaperBlurController(
         // rendered by the scrim instead.
         val rootEnabled = shouldShowRootBackdrop(surface)
         val scrimSurface = scrimSurfaceFor(surface)
-        val scrimEnabled = scrimSurface != null &&
+        val scrimEnabled = (scrimSurface != null &&
             isBlurEnabled(scrimSurface) &&
-            scrimView != null
+            scrimView != null) ||
+            shouldKeepScrimBackdrop(surface)
 
         if (!rootEnabled) {
             cancelTarget(rootTarget)
@@ -337,7 +339,7 @@ class WallpaperBlurController(
         val scrimSurface = scrimSurfaceFor(surface)
         if (scrimSurface != null && scrimView != null && isBlurEnabled(scrimSurface)) {
             reconcileTarget(scrimTarget, scrimSurface, state)
-        } else {
+        } else if (!shouldKeepScrimBackdrop(surface)) {
             cancelTarget(scrimTarget)
             clearTarget(scrimTarget)
         }
@@ -398,6 +400,28 @@ class WallpaperBlurController(
         }
         val scrim = scrimView ?: return true
         return !scrim.isBlurBackgroundOpaque()
+    }
+
+    private fun shouldKeepScrimBackdrop(surface: BlurSurface): Boolean {
+        if (surface != BlurSurface.HOME || scrimTarget.appliedKey == null) {
+            return false
+        }
+        return scrimView?.isTransitionInProgress() == true
+    }
+
+    private fun releaseScrimBackdropIfHomeSettled() {
+        if (currentSurface != BlurSurface.HOME) {
+            return
+        }
+        if (scrimView?.isTransitionInProgress() == true) {
+            return
+        }
+        if (scrimTarget.appliedKey == null && scrimTarget.pendingKey == null) {
+            return
+        }
+        cancelTarget(scrimTarget)
+        clearTarget(scrimTarget)
+        pruneCache()
     }
 
     private fun releaseRootBackdropIfCovered() {

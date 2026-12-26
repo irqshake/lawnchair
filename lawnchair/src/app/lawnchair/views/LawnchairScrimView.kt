@@ -55,7 +55,8 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
                 return true
             }
             val stateManager = (context as? Launcher)?.stateManager ?: return false
-            return isRecentsBlurSurfaceState(stateManager.state)
+            return isRecentsBlurSurfaceState(stateManager.state) ||
+                isRecentsBlurSurfaceState(stateManager.currentStableState)
         }
 
     private val appDrawerBlurActive: Boolean
@@ -111,6 +112,8 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         }
         syncBackgroundWithState()
     }
+
+    fun isTransitionInProgress(): Boolean = isInTransition()
 
     private fun isInTransition(): Boolean = when (val ctx = context) {
         is Launcher -> ctx.stateManager?.isInTransition == true

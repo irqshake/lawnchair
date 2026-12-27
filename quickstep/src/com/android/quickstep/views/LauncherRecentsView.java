@@ -289,6 +289,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
             }
         }
         super.onGestureAnimationEnd();
+        mContainer.getRootView().setRecentsBlurRevealActive(false);
         if (!enableDesktopWindowingWallpaperActivity() && desktopVisibilityController != null) {
             // TODO: b/333533253 - Remove after flag rollout
             desktopVisibilityController.setRecentsGestureEnd(endTarget);

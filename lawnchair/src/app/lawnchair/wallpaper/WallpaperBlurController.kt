@@ -113,11 +113,14 @@ class WallpaperBlurController(
     private var stateJob: Job? = null
     private var stateRequestId = 0L
     private var pendingStateRefresh = false
+    private var currentState: Any? = null
+    private var recentsBlurRevealActive = false
 
     private val scrimView: LawnchairScrimView?
         get() = view.findViewById<View>(R.id.scrim_view) as? LawnchairScrimView
 
     fun onActivityStateChanged(state: Any?) {
+        currentState = state
         val surface = resolveSurface(state)
         if (surface == currentSurface) {
             return
@@ -128,7 +131,24 @@ class WallpaperBlurController(
         }
     }
 
+    fun onRecentsBlurRevealChanged(active: Boolean) {
+        if (recentsBlurRevealActive == active) {
+            return
+        }
+        recentsBlurRevealActive = active
+        val surface = resolveSurface(currentState)
+        if (surface != currentSurface) {
+            currentSurface = surface
+            if (view.windowVisibility == View.VISIBLE) {
+                requestRefresh()
+            }
+        } else if (active && view.windowVisibility == View.VISIBLE) {
+            requestRefresh()
+        }
+    }
+
     fun onActivityStateSettled(state: Any?) {
+        currentState = state
         val surface = resolveSurface(state)
         if (surface != currentSurface) {
             currentSurface = surface
@@ -563,6 +583,7 @@ class WallpaperBlurController(
     private fun resolveSurface(state: Any?): BlurSurface = when {
         isRecentsActivity -> BlurSurface.RECENTS
         state is AllAppsState -> BlurSurface.APP_DRAWER
+        recentsBlurRevealActive -> BlurSurface.RECENTS
         isRecentsBlurSurfaceState(state) -> BlurSurface.RECENTS
         else -> BlurSurface.HOME
     }

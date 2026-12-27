@@ -38,6 +38,7 @@ import java.util.List;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.util.PreferenceCache;
+import app.lawnchair.views.LawnchairScrimView;
 import app.lawnchair.wallpaper.WallpaperBlurController;
 
 public class LauncherRootView extends InsettableFrameLayout {
@@ -59,6 +60,7 @@ public class LauncherRootView extends InsettableFrameLayout {
     private final boolean mEnableTaskbarOnPhone;
     private final WallpaperBlurController mWallpaperBlurController;
     private final StateManager.StateListener mStateListener;
+    private boolean mRecentsBlurRevealActive;
 
     public LauncherRootView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -100,6 +102,22 @@ public class LauncherRootView extends InsettableFrameLayout {
 
     public void setWallpaperBlurParallax(float offset) {
         mWallpaperBlurController.setParallaxOffset(offset);
+    }
+
+    public void setRecentsBlurRevealActive(boolean active) {
+        if (mRecentsBlurRevealActive == active) {
+            return;
+        }
+        mRecentsBlurRevealActive = active;
+        mWallpaperBlurController.onRecentsBlurRevealChanged(active);
+        View scrim = findViewById(R.id.scrim_view);
+        if (scrim instanceof LawnchairScrimView) {
+            ((LawnchairScrimView) scrim).onRecentsBlurRevealChanged();
+        }
+    }
+
+    public boolean isRecentsBlurRevealActive() {
+        return mRecentsBlurRevealActive;
     }
 
     private void handleSystemWindowInsets(Rect insets) {

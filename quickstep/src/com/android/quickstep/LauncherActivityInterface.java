@@ -331,6 +331,14 @@ public final class LauncherActivityInterface extends
     @Override
     public @Nullable Animator getParallelAnimationToLauncher(GestureEndTarget endTarget,
             long duration, RecentsAnimationCallbacks callbacks) {
+        if (endTarget == GestureEndTarget.RECENTS) {
+            QuickstepLauncher launcher = getCreatedContainer();
+            if (launcher != null) {
+                // The overview scrim color animator starts before the launcher state switches to
+                // OVERVIEW, so let the blur pipeline know we are revealing the recents backdrop.
+                launcher.getRootView().setRecentsBlurRevealActive(true);
+            }
+        }
         LauncherTaskbarUIController uiController = getTaskbarController();
         Animator superAnimator = super.getParallelAnimationToLauncher(
                 endTarget, duration, callbacks);

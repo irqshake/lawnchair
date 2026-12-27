@@ -54,7 +54,11 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
             if (context is RecentsActivity) {
                 return true
             }
-            val stateManager = (context as? Launcher)?.stateManager ?: return false
+            val launcher = context as? Launcher ?: return false
+            if (launcher.rootView.isRecentsBlurRevealActive) {
+                return true
+            }
+            val stateManager = launcher.stateManager ?: return false
             return isRecentsBlurSurfaceState(stateManager.state) ||
                 isRecentsBlurSurfaceState(stateManager.currentStableState)
         }
@@ -114,6 +118,12 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     }
 
     fun isTransitionInProgress(): Boolean = isInTransition()
+
+    fun onRecentsBlurRevealChanged() {
+        if (!applyStateBackgroundColor()) {
+            syncBackgroundWithState()
+        }
+    }
 
     private fun isInTransition(): Boolean = when (val ctx = context) {
         is Launcher -> ctx.stateManager?.isInTransition == true

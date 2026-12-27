@@ -37,12 +37,10 @@ import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.icons.GraphicsUtils;
-import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
 
 import app.lawnchair.preferences.PreferenceManager;
-import app.lawnchair.preferences2.PreferenceManager2;
-import app.lawnchair.theme.color.ColorMode;
 import app.lawnchair.theme.color.tokens.ColorTokens;
+import app.lawnchair.util.LawnchairUtilsKt;
 import app.lawnchair.wallpaper.WallpaperColorsCompat;
 import app.lawnchair.wallpaper.WallpaperManagerCompat;
 import app.lawnchair.ui.theme.ColorKt;
@@ -75,29 +73,25 @@ public class Themes {
     }
 
     public static int getActivityThemeRes(Context context, int wallpaperColorHints) {
-        PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
-        ColorMode colorMode = PreferenceExtensionsKt.firstBlocking(prefs2.getWorkspaceTextColor());
+        int workspaceTextColor = LawnchairUtilsKt.getWorkspaceTextColor(context);
         boolean supportsDarkText = (wallpaperColorHints & HINT_SUPPORTS_DARK_TEXT) != 0;
         boolean isMainColorDark = (wallpaperColorHints & HINT_SUPPORTS_DARK_THEME) != 0;
 
+        if (workspaceTextColor != 0) {
+            boolean lightText = Color.luminance(workspaceTextColor) > 0.5f;
+            if (Utilities.isDarkTheme(context)) {
+                return lightText ? R.style.AppTheme_Dark : R.style.AppTheme_Dark_DarkText;
+            } else {
+                return lightText ? R.style.AppTheme : R.style.AppTheme_DarkText;
+            }
+        }
+
         if (Utilities.isDarkTheme(context)) {
-            if (colorMode == ColorMode.LIGHT) {
-                return R.style.AppTheme_Dark;
-            } else if (colorMode == ColorMode.DARK) {
-                return R.style.AppTheme_Dark_DarkText;
-            } else {
-                return supportsDarkText ? R.style.AppTheme_Dark_DarkText
-                        : isMainColorDark ? R.style.AppTheme_Dark_DarkMainColor : R.style.AppTheme_Dark;
-            }
+            return supportsDarkText ? R.style.AppTheme_Dark_DarkText
+                    : isMainColorDark ? R.style.AppTheme_Dark_DarkMainColor : R.style.AppTheme_Dark;
         } else {
-            if (colorMode == ColorMode.LIGHT) {
-                return R.style.AppTheme;
-            } else if (colorMode == ColorMode.DARK) {
-                return R.style.AppTheme_DarkText;
-            } else {
-                return supportsDarkText ? R.style.AppTheme_DarkText
-                        : isMainColorDark ? R.style.AppTheme_DarkMainColor : R.style.AppTheme;
-            }
+            return supportsDarkText ? R.style.AppTheme_DarkText
+                    : isMainColorDark ? R.style.AppTheme_DarkMainColor : R.style.AppTheme;
         }
     }
 
@@ -142,6 +136,12 @@ public class Themes {
     }
 
     public static int getAttrColor(Context context, int attr) {
+        if (attr == R.attr.workspaceTextColor) {
+            int workspaceTextColor = LawnchairUtilsKt.getWorkspaceTextColor(context);
+            if (workspaceTextColor != 0) {
+                return workspaceTextColor;
+            }
+        }
         return GraphicsUtils.getAttrColor(context, attr);
     }
 

@@ -31,12 +31,12 @@ import app.lawnchair.nexuslauncher.OverlayCallbackImpl
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
-import app.lawnchair.theme.color.ColorMode
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.FeedPreference
 import app.lawnchair.ui.preferences.components.GestureHandlerPreference
 import app.lawnchair.ui.preferences.components.HomeLayoutSettings
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
+import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -124,7 +124,7 @@ fun HomeScreenPreferences(
             }
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
-            HomeScreenTextColorPreference()
+            ColorPreference(preference = prefs2.workspaceTextColor)
             val openingAnimationAdapter = prefs2.appOpeningAnimation.getAdapter()
             val recentsEnabled = LawnchairApp.isRecentsEnabled
             val selectedOpeningAnimation = openingAnimationAdapter.state.value
@@ -291,16 +291,4 @@ fun HomeScreenPreferences(
             )
         }
     }
-}
-
-@Composable
-fun HomeScreenTextColorPreference(
-    modifier: Modifier = Modifier,
-) {
-    ListPreference(
-        adapter = preferenceManager2().workspaceTextColor.getAdapter(),
-        entries = ColorMode.entries(),
-        label = stringResource(id = R.string.home_screen_text_color),
-        modifier = modifier,
-    )
 }

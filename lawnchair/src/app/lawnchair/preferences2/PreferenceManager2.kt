@@ -46,7 +46,6 @@ import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
 import app.lawnchair.smartspace.model.SmartspaceCalendar
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
-import app.lawnchair.theme.color.ColorMode
 import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.ui.popup.LauncherOptionsPopup
@@ -397,9 +396,24 @@ class PreferenceManager2 private constructor(private val context: Context) :
 
     val workspaceTextColor = preference(
         key = stringPreferencesKey(name = "workspace_text_color"),
-        defaultValue = ColorMode.AUTO,
-        parse = { ColorMode.fromString(it) ?: ColorMode.AUTO },
-        save = { it.toString() },
+        defaultValue = ColorOption.Default,
+        parse = { value ->
+            when (value) {
+                "AUTO" -> ColorOption.Default
+                "LIGHT" -> ColorOption.CustomColor(0xFFFFFFFF)
+                "DARK" -> ColorOption.CustomColor(0xFF000000)
+                else -> ColorOption.fromString(value)
+            }
+        },
+        save = ColorOption::toString,
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val appDrawerIconTextColor = preference(
+        key = stringPreferencesKey(name = "app_drawer_icon_text_color"),
+        defaultValue = ColorOption.Default,
+        parse = ColorOption::fromString,
+        save = ColorOption::toString,
         onSet = { reloadHelper.recreate() },
     )
 

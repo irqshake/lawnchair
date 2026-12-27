@@ -294,6 +294,7 @@
 
     <string name="show_labels">Show labels</string>
     <string name="label_size">Label size</string>
+    <string name="icon_text_color">Icon text color</string>
     <string name="twoline_label">Use multiple lines</string>
 
     <!-- Icon-related settings -->

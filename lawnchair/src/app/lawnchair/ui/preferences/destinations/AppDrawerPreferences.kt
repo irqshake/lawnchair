@@ -92,6 +92,7 @@ fun AppDrawerPreferences(
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
             ColorPreference(preference = prefs2.appDrawerBackgroundColor)
+            ColorPreference(preference = prefs2.appDrawerIconTextColor)
             SliderPreference(
                 label = stringResource(id = R.string.background_opacity),
                 adapter = rememberOpacityAdapter(

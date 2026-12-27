@@ -142,9 +142,31 @@ fun supportsRoundedCornersOnWindows(context: Context): Boolean {
 
 fun overrideAllAppsTextColor(textView: TextView) {
     val context = textView.context
+    val prefs2 = PreferenceManager2.getInstance(context)
+    val iconTextColor = prefs2.appDrawerIconTextColor.cached().colorPreferenceEntry.lightColor(context)
+    if (iconTextColor != 0) {
+        textView.setTextColor(iconTextColor)
+        return
+    }
     val prefs = PreferenceManager.getInstance(context)
     if (prefs.enableAppDrawerBlur.get() || prefs.drawerOpacity.get() <= 0.3f) {
         textView.setTextColor(Themes.getAttrColor(context, R.attr.allAppsAlternateTextColor))
+    }
+}
+
+fun getWorkspaceTextColor(context: Context): Int {
+    val prefs2 = PreferenceManager2.getInstance(context)
+    val option = prefs2.workspaceTextColor.cached()
+    if (option is ColorOption.Default) {
+        return 0
+    }
+    return option.colorPreferenceEntry.lightColor(context)
+}
+
+fun overrideHomeIconTextColor(textView: TextView) {
+    val iconTextColor = getWorkspaceTextColor(textView.context)
+    if (iconTextColor != 0) {
+        textView.setTextColor(iconTextColor)
     }
 }
 

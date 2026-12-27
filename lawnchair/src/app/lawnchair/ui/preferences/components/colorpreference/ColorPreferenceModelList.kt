@@ -59,6 +59,20 @@ class ColorPreferenceModelList(context: Context) {
                 dynamicEntries = dynamicColorsWithDefault,
             ),
         )
+        registerModel(
+            ColorPreferenceModel(
+                prefObject = prefs.workspaceTextColor,
+                labelRes = R.string.home_screen_text_color,
+                dynamicEntries = dynamicColorsWithDefault,
+            ),
+        )
+        registerModel(
+            ColorPreferenceModel(
+                prefObject = prefs.appDrawerIconTextColor,
+                labelRes = R.string.icon_text_color,
+                dynamicEntries = dynamicColorsWithDefault,
+            ),
+        )
     }
 
     operator fun get(key: String): ColorPreferenceModel = models.getValue(key)

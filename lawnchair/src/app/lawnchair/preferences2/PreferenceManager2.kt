@@ -530,7 +530,7 @@ class PreferenceManager2 private constructor(private val context: Context) :
 
     val recentsStyle = preference(
         key = stringPreferencesKey(name = "recents_style"),
-        defaultValue = RecentsStyle.DEFAULT,
+        defaultValue = RecentsStyle.SPOTLIGHT,
         parse = { RecentsStyle.fromValue(it) },
         save = { it.value },
     )

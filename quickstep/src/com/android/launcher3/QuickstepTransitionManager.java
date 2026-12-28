@@ -526,7 +526,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                                                                    int startDelay, boolean skipAllAppsScale) {
         AnimatorSet launcherAnimator = new AnimatorSet();
         Runnable endListener;
-        float contentDurationScale = isAppOpening ? getOpeningContentDurationScale() : 1f;
+        float contentDurationScale = isAppOpening
+                ? getOpeningContentDurationScale()
+                : getClosingContentDurationScale();
         long contentAlphaDuration = Math.max(1L,
                 Math.round(CONTENT_ALPHA_DURATION * contentDurationScale));
         long contentScaleDuration = Math.max(1L,
@@ -559,28 +561,26 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             ObjectAnimator alpha = ObjectAnimator.ofFloat(appsView, View.ALPHA, alphas);
             alpha.setDuration(contentAlphaDuration);
             alpha.setInterpolator(LINEAR);
-            appsView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            alpha.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    appsView.setLayerType(View.LAYER_TYPE_NONE, null);
-                }
-            });
 
             if (!skipAllAppsScale) {
                 SCALE_PROPERTY.set(appsView, scales[0]);
                 ObjectAnimator scale = ObjectAnimator.ofFloat(appsView, SCALE_PROPERTY, scales);
-                scale.setInterpolator(AGGRESSIVE_EASE);
+                scale.setInterpolator(DECELERATE_1_5);
                 scale.setDuration(contentScaleDuration);
                 launcherAnimator.play(scale);
             }
 
             launcherAnimator.play(alpha);
 
+            final boolean scrimEnabled = addAppLaunchScrimAnimator(
+                    launcherAnimator, isAppOpening, contentScrimDuration);
+
             endListener = () -> {
                 appsView.setAlpha(startAlpha);
                 SCALE_PROPERTY.set(appsView, startScale);
-                appsView.setLayerType(View.LAYER_TYPE_NONE, null);
+                if (scrimEnabled) {
+                    mLauncher.getScrimView().setBackgroundColor(Color.TRANSPARENT);
+                }
                 mLauncher.resumeExpensiveViewUpdates();
             };
         } else if (mLauncher.isInState(OVERVIEW)) {
@@ -610,25 +610,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 launcherAnimator.play(scaleAnim);
             });
 
-            final boolean scrimEnabled = ENABLE_SCRIM_FOR_APP_LAUNCH.get();
-            if (scrimEnabled) {
-                int scrimColor = Themes.getAttrColor(mLauncher, R.attr.overviewScrimColor);
-                int scrimColorTrans = ColorUtils.setAlphaComponent(scrimColor, 0);
-                int[] colors = isAppOpening
-                        ? new int[]{scrimColorTrans, scrimColor}
-                        : new int[]{scrimColor, scrimColorTrans};
-                ScrimView scrimView = mLauncher.getScrimView();
-                if (scrimView.getBackground() instanceof ColorDrawable) {
-                    scrimView.setBackgroundColor(colors[0]);
-
-                    ObjectAnimator scrim = ObjectAnimator.ofArgb(scrimView, VIEW_BACKGROUND_COLOR,
-                            colors);
-                    scrim.setDuration(contentScrimDuration);
-                    scrim.setInterpolator(DECELERATE_1_5);
-
-                    launcherAnimator.play(scrim);
-                }
-            }
+            final boolean scrimEnabled = addAppLaunchScrimAnimator(
+                    launcherAnimator, isAppOpening, contentScrimDuration);
 
             endListener = () -> {
                 viewsToAnimate.forEach(view -> {
@@ -644,6 +627,32 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         launcherAnimator.setStartDelay(startDelay);
         return new Pair<>(launcherAnimator, endListener);
+    }
+
+    /**
+     * Adds the optional app-launch scrim animation to [animator]. Shared by the workspace and
+     * All Apps paths so both opening and closing transitions use the same scrim motion.
+     */
+    private boolean addAppLaunchScrimAnimator(AnimatorSet animator, boolean isAppOpening,
+            long duration) {
+        if (!ENABLE_SCRIM_FOR_APP_LAUNCH.get()) {
+            return false;
+        }
+        ScrimView scrimView = mLauncher.getScrimView();
+        if (!(scrimView.getBackground() instanceof ColorDrawable)) {
+            return false;
+        }
+        int scrimColor = Themes.getAttrColor(mLauncher, R.attr.overviewScrimColor);
+        int scrimColorTrans = ColorUtils.setAlphaComponent(scrimColor, 0);
+        int[] colors = isAppOpening
+                ? new int[]{scrimColorTrans, scrimColor}
+                : new int[]{scrimColor, scrimColorTrans};
+        scrimView.setBackgroundColor(colors[0]);
+        ObjectAnimator scrim = ObjectAnimator.ofArgb(scrimView, VIEW_BACKGROUND_COLOR, colors);
+        scrim.setDuration(duration);
+        scrim.setInterpolator(DECELERATE_1_5);
+        animator.play(scrim);
+        return true;
     }
 
     /**
@@ -1108,6 +1117,23 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private AppClosingAnimation getClosingAnimation() {
         PreferenceManager2 prefs = PreferenceManager2.INSTANCE.get(mLauncher);
         return PreferenceCache.get(prefs.getAppClosingAnimation());
+    }
+
+    private static long getClosingStyleDuration(AppClosingAnimation style) {
+        if (style == null || style == AppClosingAnimation.SYSTEM_DEFAULT) {
+            return CLOSING_TRANSITION_DURATION_MS;
+        }
+        return Math.max(120L, style.getOverlayDurationMs());
+    }
+
+    private float getClosingContentDurationScale() {
+        AppClosingAnimation style = getClosingAnimation();
+        if (style == AppClosingAnimation.SYSTEM_DEFAULT) {
+            return 1f;
+        }
+        float scale = style.getOverlayDurationMs()
+                / (float) AppClosingAnimation.DEFAULT.getOverlayDurationMs();
+        return Math.max(0.5f, Math.min(1.8f, scale));
     }
 
     private static boolean isLightweightClosingStyle(AppClosingAnimation style) {
@@ -1879,7 +1905,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     /**
      * Closing window animator that moves the window down and offscreen.
      */
-    private Animator getFallbackClosingWindowAnimators(RemoteAnimationTarget[] appTargets) {
+    private Animator getFallbackClosingWindowAnimators(RemoteAnimationTarget[] appTargets,
+            long fallbackDuration) {
         final int rotationChange = getRotationChange(appTargets);
         final SurfaceTransactionApplier surfaceApplier = new SurfaceTransactionApplier(mDragLayer);
         final Matrix matrix = new Matrix();
@@ -1888,7 +1915,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final Rect tmpRect = new Rect();
         final Rect crop = new Rect();
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
-        int duration = CLOSING_TRANSITION_DURATION_MS;
+        int duration = (int) fallbackDuration;
         float windowCornerRadius = mDeviceProfile.isMultiWindowMode
                 ? 0 : getWindowCornerRadius(mLauncher);
         float startShadowRadius = areAllTargetsTranslucent(appTargets) ? 0 : mMaxShadowRadius;
@@ -1963,7 +1990,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * alpha and a small scale transform in one direct SurfaceControl transaction per frame.
      */
     private Animator getLightweightClosingWindowAnimators(RemoteAnimationTarget[] appTargets,
-            AppClosingAnimation style) {
+            AppClosingAnimation style, boolean fromPredictiveBack) {
         final int rotationChange = getRotationChange(appTargets);
         final SurfaceTransactionApplier surfaceApplier = new SurfaceTransactionApplier(mDragLayer);
         final Matrix matrix = new Matrix();
@@ -1982,7 +2009,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             endScale = 0.985f;
         }
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0f, 1f);
-        closingAnimator.setDuration(CLOSING_TRANSITION_DURATION_MS);
+        closingAnimator.setDuration(getClosingStyleDuration(style));
         closingAnimator.setInterpolator(LINEAR);
         closingAnimator.addUpdateListener(animation -> {
             final float progress = animation.getAnimatedFraction();
@@ -1996,6 +2023,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 RemoteAnimationTarget target = appTargets[i];
                 SurfaceControl leash = target.leash;
                 if (leash == null || !leash.isValid()) {
+                    continue;
+                }
+
+                if (target.mode == MODE_CLOSING && fromPredictiveBack) {
+                    // The back gesture already applied its scale/translation/corner radius to the
+                    // leash. Only fade it so committing the back gesture is seamless instead of
+                    // snapping back to the unmodified window bounds.
+                    transaction.setAlpha(leash, alpha);
                     continue;
                 }
 
@@ -2104,7 +2139,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 || mLauncher.getWorkspace().isOverlayShown()
                 || shouldPlayFallbackClosingAnimation(appTargets);
 
-        boolean playWorkspaceReveal = !fromPredictiveBack;
+        // Predictive back already reveals the launcher behind the shrinking gesture window, so
+        // only run the full workspace reveal when the launcher is actually hidden/opening.
+        final boolean runLauncherReveal =
+                !fromPredictiveBack || launcherIsForceInvisibleOrOpening;
+        boolean playWorkspaceReveal = runLauncherReveal;
         boolean skipAllAppsScale = false;
         AppClosingAnimation closingStyle = getClosingAnimation();
         boolean lightweightClosing = isLightweightClosingStyle(closingStyle);
@@ -2113,7 +2152,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         } else if (ENABLE_BACK_SWIPE_HOME_ANIMATION.get()
                 && !playFallBackAnimation) {
             if (lightweightClosing) {
-                anim.play(getLightweightClosingWindowAnimators(appTargets, closingStyle));
+                anim.play(getLightweightClosingWindowAnimators(appTargets, closingStyle,
+                        fromPredictiveBack));
             } else {
                 PointF velocity;
                 if (enableScalingRevealHomeAnimation()) {
@@ -2132,7 +2172,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     // Skip scaling all apps, otherwise FloatingIconView will get wrong
                     // layout bounds.
                     skipAllAppsScale = true;
-                } else if (!fromPredictiveBack) {
+                } else if (runLauncherReveal) {
                     if (closingStyle == AppClosingAnimation.CASCADE) {
                         anim.play(new StaggeredWorkspaceAnim(mLauncher, velocity.y,
                                 true /* animateOverviewScrim */, launcherView).getAnimators());
@@ -2160,9 +2200,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 }
             }
         } else if (lightweightClosing) {
-            anim.play(getLightweightClosingWindowAnimators(appTargets, closingStyle));
+            anim.play(getLightweightClosingWindowAnimators(appTargets, closingStyle,
+                    fromPredictiveBack));
         } else {
-            anim.play(getFallbackClosingWindowAnimators(appTargets));
+            anim.play(getFallbackClosingWindowAnimators(appTargets,
+                    getClosingStyleDuration(closingStyle)));
         }
 
         // Normally, we run the launcher content animation when we are transitioning
@@ -2196,7 +2238,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             // Only register the content animation for cancellation when state changes
             mLauncher.getStateManager().setCurrentAnimation(anim);
 
-            if (mLauncher.isInState(LauncherState.ALL_APPS) && !fromPredictiveBack) {
+            if (mLauncher.isInState(LauncherState.ALL_APPS) && runLauncherReveal) {
                 Pair<AnimatorSet, Runnable> contentAnimator =
                         getLauncherContentAnimator(false, LAUNCHER_RESUME_START_DELAY,
                                 skipAllAppsScale);
@@ -2242,7 +2284,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                                      LauncherAnimationRunner.AnimationResult result) {
             if (mLauncher.isDestroyed()) {
                 AnimatorSet anim = new AnimatorSet();
-                anim.play(getFallbackClosingWindowAnimators(appTargets));
+                anim.play(getFallbackClosingWindowAnimators(appTargets,
+                        getClosingStyleDuration(getClosingAnimation())));
                 result.setAnimation(anim, mLauncher.getApplicationContext());
                 return;
             }

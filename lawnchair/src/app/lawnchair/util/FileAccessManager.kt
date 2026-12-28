@@ -91,7 +91,10 @@ class FileAccessManager private constructor(private val context: Context) : Safe
      * Determines the current access state for reading the device wallpaper.
      * This is needed to use [android.app.WallpaperManager.getDrawable].
      *
-     * The permission requirements vary by Android version:
+     * Privileged/system installs that hold `READ_WALLPAPER_INTERNAL` always have
+     * [FileAccessState.Full] access without requiring storage or media permissions.
+     *
+     * For non-privileged installs, the permission requirements vary by Android version:
      * - **API 29 (Android 10) and below:** `READ_EXTERNAL_STORAGE` is required.
      *   This is covered if [allFilesAccessState] returns `Full`.
      * - **API 30-32 (Android 11 - Android 12L):** `MANAGE_EXTERNAL_STORAGE` is required.
@@ -132,6 +135,10 @@ class FileAccessManager private constructor(private val context: Context) : Safe
     }
 
     private fun getCurrentWallpaperAccessState(): FileAccessState {
+        if (checkPermission(PERMISSION_READ_WALLPAPER_INTERNAL)) {
+            return FileAccessState.Full
+        }
+
         if (getCurrentAllFilesAccessState() == FileAccessState.Full) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (checkPermission(Manifest.permission.READ_MEDIA_IMAGES) && checkPermission(Manifest.permission.READ_MEDIA_VIDEO)) {
@@ -215,6 +222,9 @@ class FileAccessManager private constructor(private val context: Context) : Safe
     override fun close() {}
 
     companion object {
+        private const val PERMISSION_READ_WALLPAPER_INTERNAL =
+            "android.permission.READ_WALLPAPER_INTERNAL"
+
         @JvmField
         val INSTANCE = MainThreadInitializedObject(::FileAccessManager)
 

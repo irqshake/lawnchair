@@ -2134,9 +2134,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 || launcherIsATargetWithMode(appTargets, MODE_OPENING);
 
         View launcherView = findLauncherView(appTargets);
-        boolean playFallBackAnimation = (launcherView == null
-                && launcherIsForceInvisibleOrOpening)
-                || mLauncher.getWorkspace().isOverlayShown()
+        // Only use the generic fallback animation for transitions where the selected closing
+        // style cannot be applied (workspace overlays, multi-window/split screen). A missing
+        // launcher icon is not a reason to switch animations: the style still runs toward the
+        // default target rect, so closing behavior does not change depending on whether the
+        // app icon happens to be visible on the current page.
+        boolean playFallBackAnimation = mLauncher.getWorkspace().isOverlayShown()
                 || shouldPlayFallbackClosingAnimation(appTargets);
 
         // Predictive back already reveals the launcher behind the shrinking gesture window, so

@@ -370,11 +370,11 @@
     <string name="smartspace_now_playing">再生中</string>
     <string name="smartspace_onboarding">Onboarding</string>
     <!-- Onboarding strings -->
-    <string name="onboarding_open_settings_title">Lawncharの設定</string>
+    <string name="onboarding_open_settings_title">Stoke Launcherの設定</string>
     <string name="onboarding_open_settings_subtitle">ホーム画面長押しして設定を開く</string>
     <string name="onboarding_major_upgrade_title">Welcome to Stoke Launcher <xliff:g example="16" id="next_major_version">%1$d</xliff:g>!</string>
     <string name="onboarding_major_upgrade_subtitle">新着情報をご覧ください!</string>
-    <string name="onboarding_welcome">Lawncharへようこそ!</string>
+    <string name="onboarding_welcome">Stoke Launcherへようこそ!</string>
     <string name="onboarding_swipe_up">上にスワイプしてアプリドロワーを開く</string>
     <!-- Smartspacer strings -->
     <string name="maximum_number_of_targets">ターゲットの最大数</string>

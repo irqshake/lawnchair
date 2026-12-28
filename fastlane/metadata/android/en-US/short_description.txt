@@ -1,1 +1,1 @@
-Homescreen based on on Launcher3 from AOSP
+Customizable home screen based on Launcher3 from AOSP

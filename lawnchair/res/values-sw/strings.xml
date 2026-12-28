@@ -109,7 +109,7 @@
     <string name="themed_icons_off_label">Imezimwa</string>
     <string name="themed_icons_home_label">Home Screen</string>
     <string name="themed_icons_home_and_drawer_label">Skrini ya Nyumbani &amp; Droo ya Programu</string>
-    <string name="lawnicons_not_installed_description">Lawnicons haijasakinishwa.</string>
+    <string name="lawnicons_not_installed_description">No supported icon packs</string>
     <!-- <string name="cancel" /> (unknown source)-->
     <!-- IconPickerPreference -->
     <!-- <string name="icon_shape_label" /> -->

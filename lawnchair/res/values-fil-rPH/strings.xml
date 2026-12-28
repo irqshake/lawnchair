@@ -152,7 +152,7 @@
     <string name="quickstep_description">Clear All button, corner radius</string>
     <string name="about_label">Patungkol</string>
     <string name="app_info_drop_target_label">Tungkol sa aplikasyon</string>
-    <string name="debug_restart_launcher">I-restart ang Lawchair</string>
+    <string name="debug_restart_launcher">I-restart ang Stoke Launcher</string>
     <string name="experimental_features_label">Experimental features</string>
     <!-- Experimental features -->
     <string name="workspace_label">Workspace</string>

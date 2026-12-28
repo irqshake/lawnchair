@@ -61,7 +61,7 @@
     <string name="time_weeks_ago">%dw</string>
     <string name="time_months_ago">%dmo</string>
     <string name="time_years_ago">%dy</string>
-    <string name="managed_by_lawnchair">Lawnchai द्वारे संचालित</string>
+    <string name="managed_by_lawnchair">Stoke Launcher द्वारे संचालित</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">प्राधान्य</string>
     <string name="settings_button_text">Home settings</string>

@@ -298,12 +298,6 @@ public class TaskbarLauncherStateController {
         }
         mTaskBarRecentsAnimationListener = new TaskBarRecentsAnimationListener(callbacks);
         callbacks.addListener(mTaskBarRecentsAnimationListener);
-        ((RecentsView) mLauncher.getOverviewPanel()).setTaskLaunchListener(() ->
-                mTaskBarRecentsAnimationListener.endGestureStateOverride(true, false /*canceled*/));
-
-        ((RecentsView) mLauncher.getOverviewPanel()).setTaskLaunchCancelledRunnable(() -> {
-            updateStateForUserFinishedToApp(false /* finishedToApp */);
-        });
         return animatorSet;
     }
 
@@ -799,7 +793,6 @@ public class TaskbarLauncherStateController {
         private void endGestureStateOverride(boolean finishedToApp, boolean canceled) {
             mCallbacks.removeListener(this);
             mTaskBarRecentsAnimationListener = null;
-            ((RecentsView) mLauncher.getOverviewPanel()).setTaskLaunchListener(null);
 
             if (mSkipNextRecentsAnimEnd && !canceled) {
                 mSkipNextRecentsAnimEnd = false;

@@ -25,7 +25,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.quickstep.recents.data.FakeTasksRepository
 import com.android.quickstep.recents.viewmodel.RecentsViewData
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.BackgroundOnly
-import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.LiveTile
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.Snapshot
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.Uninitialized
 import com.android.quickstep.task.viewmodel.TaskViewData
@@ -55,15 +54,6 @@ class TaskThumbnailViewModelTest {
     }
 
     @Test
-    fun bindRunningTask_thenStateIs_LiveTile() = runTest {
-        tasksRepository.seedTasks(tasks)
-        val taskThumbnail = TaskThumbnail(taskId = 1, isRunning = true)
-        systemUnderTest.bind(taskThumbnail)
-
-        assertThat(systemUnderTest.uiState.first()).isEqualTo(LiveTile)
-    }
-
-    @Test
     fun setRecentsFullscreenProgress_thenProgressIsPassedThrough() = runTest {
         recentsViewData.fullscreenProgress.value = 0.5f
 
@@ -83,25 +73,25 @@ class TaskThumbnailViewModelTest {
     }
 
     @Test
-    fun bindRunningTaskThenStoppedTaskWithoutThumbnail_thenStateChangesToBackgroundOnly() =
-        runTest {
-            tasksRepository.seedTasks(tasks)
-            val runningTask = TaskThumbnail(taskId = 1, isRunning = true)
-            val stoppedTask = TaskThumbnail(taskId = 2, isRunning = false)
-            systemUnderTest.bind(runningTask)
-            assertThat(systemUnderTest.uiState.first()).isEqualTo(LiveTile)
+    fun bindDifferentTasksWithoutThumbnail_thenStateChangesToBackgroundOnly() = runTest {
+        tasksRepository.seedTasks(tasks)
+        val firstTask = TaskThumbnail(taskId = 1)
+        val secondTask = TaskThumbnail(taskId = 2)
+        systemUnderTest.bind(firstTask)
+        assertThat(systemUnderTest.uiState.first())
+            .isEqualTo(BackgroundOnly(backgroundColor = Color.rgb(1, 1, 1)))
 
-            systemUnderTest.bind(stoppedTask)
-            assertThat(systemUnderTest.uiState.first())
-                .isEqualTo(BackgroundOnly(backgroundColor = Color.rgb(2, 2, 2)))
-        }
+        systemUnderTest.bind(secondTask)
+        assertThat(systemUnderTest.uiState.first())
+            .isEqualTo(BackgroundOnly(backgroundColor = Color.rgb(2, 2, 2)))
+    }
 
     @Test
-    fun bindStoppedTaskWithoutThumbnail_thenStateIs_BackgroundOnly_withAlphaRemoved() = runTest {
+    fun bindTaskWithoutThumbnail_thenStateIs_BackgroundOnly_withAlphaRemoved() = runTest {
         tasksRepository.seedTasks(tasks)
-        val stoppedTask = TaskThumbnail(taskId = 2, isRunning = false)
+        val recentTask = TaskThumbnail(taskId = 2)
 
-        systemUnderTest.bind(stoppedTask)
+        systemUnderTest.bind(recentTask)
         assertThat(systemUnderTest.uiState.first())
             .isEqualTo(BackgroundOnly(backgroundColor = Color.rgb(2, 2, 2)))
     }
@@ -111,7 +101,7 @@ class TaskThumbnailViewModelTest {
         tasksRepository.seedThumbnailData(mapOf(2 to createThumbnailData()))
         tasks[2].isLocked = true
         tasksRepository.seedTasks(tasks)
-        val recentTask = TaskThumbnail(taskId = 2, isRunning = false)
+        val recentTask = TaskThumbnail(taskId = 2)
 
         systemUnderTest.bind(recentTask)
         assertThat(systemUnderTest.uiState.first())
@@ -119,12 +109,12 @@ class TaskThumbnailViewModelTest {
     }
 
     @Test
-    fun bindStoppedTaskWithThumbnail_thenStateIs_Snapshot_withAlphaRemoved() = runTest {
+    fun bindTaskWithThumbnail_thenStateIs_Snapshot_withAlphaRemoved() = runTest {
         val expectedThumbnailData = createThumbnailData()
         tasksRepository.seedThumbnailData(mapOf(2 to expectedThumbnailData))
         tasksRepository.seedTasks(tasks)
         tasksRepository.setVisibleTasks(listOf(2))
-        val recentTask = TaskThumbnail(taskId = 2, isRunning = false)
+        val recentTask = TaskThumbnail(taskId = 2)
 
         systemUnderTest.bind(recentTask)
         assertThat(systemUnderTest.uiState.first())
@@ -138,11 +128,11 @@ class TaskThumbnailViewModelTest {
     }
 
     @Test
-    fun bindNonVisibleStoppedTask_whenMadeVisible_thenStateIsSnapshot() = runTest {
+    fun bindNonVisibleTask_whenMadeVisible_thenStateIsSnapshot() = runTest {
         val expectedThumbnailData = createThumbnailData()
         tasksRepository.seedThumbnailData(mapOf(2 to expectedThumbnailData))
         tasksRepository.seedTasks(tasks)
-        val recentTask = TaskThumbnail(taskId = 2, isRunning = false)
+        val recentTask = TaskThumbnail(taskId = 2)
 
         systemUnderTest.bind(recentTask)
         assertThat(systemUnderTest.uiState.first())

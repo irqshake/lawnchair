@@ -475,6 +475,10 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
                 this::resetStateForAnimationCancel);
         mStateCallback.runOnceAtState(STATE_HANDLER_INVALIDATED | STATE_FINISH_WITH_NO_END,
                 this::resetStateForAnimationCancel);
+
+        mStateCallback.addChangeListener(STATE_APP_CONTROLLER_RECEIVED | STATE_LAUNCHER_PRESENT
+                        | STATE_SCREENSHOT_VIEW_SHOWN | STATE_CAPTURE_SCREENSHOT,
+                (b) -> mRecentsView.setRunningTaskHidden(!b));
     }
 
     protected boolean onActivityInit(Boolean alreadyOnHome) {
@@ -654,10 +658,7 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
     }
 
     private void onDeferredActivityLaunch() {
-        mContainerInterface.switchRunningTaskViewToScreenshot(
-                null, () -> {
-                    mTaskAnimationManager.finishRunningRecentsAnimation(true /* toHome */);
-                });
+        mTaskAnimationManager.finishRunningRecentsAnimation(true /* toHome */);
     }
 
     private void setupRecentsViewUi() {
@@ -2024,10 +2025,7 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
     }
 
     private void invalidateHandler() {
-        if (!mContainerInterface.isInLiveTileMode() || mGestureState.getEndTarget() != RECENTS) {
-            mInputConsumerProxy.destroy();
-            mTaskAnimationManager.setLiveTileCleanUpHandler(null);
-        }
+        mInputConsumerProxy.destroy();
         mInputConsumerProxy.unregisterOnTouchDownCallback();
         endRunningWindowAnim(false /* cancel */);
 
@@ -2071,6 +2069,8 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
      * continued quick switch gesture, which cancels the previous handler but doesn't invalidate it.
      */
     private void resetLauncherListeners() {
+        // Reset the callback for deferred activity launches
+        mContainerInterface.setOnDeferredActivityLaunchCallback(null);
         if (mContainer != null) {
             mContainer.removeEventCallback(EVENT_STARTED, mLauncherOnStartCallback);
             mContainer.removeEventCallback(EVENT_DESTROYED, mLauncherOnDestroyCallback);
@@ -2121,7 +2121,7 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
                         }
 
                         MAIN_EXECUTOR.execute(() -> {
-                            if (!updateThumbnail(false /* refreshView */)) {
+                            if (!updateThumbnail(true /* refreshView */)) {
                                 setScreenshotCapturedState();
                             }
                         });
@@ -2129,7 +2129,7 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
                     return;
                 }
 
-                finishTransitionPosted = updateThumbnail(false /* refreshView */);
+                finishTransitionPosted = updateThumbnail(true /* refreshView */);
             }
 
             if (!finishTransitionPosted) {
@@ -2170,9 +2170,12 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
     }
 
     private void finishCurrentTransitionToRecents() {
-        mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
-        if (mRecentsAnimationController != null) {
-            mRecentsAnimationController.detachNavigationBarFromApp(true);
+        if (!hasTargets() || mRecentsAnimationController == null) {
+            // If there are no targets or the animation not started, then there is nothing to finish
+            mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
+        } else {
+            mRecentsAnimationController.finish(true /* toRecents */,
+                    () -> mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED));
         }
     }
 
@@ -2244,11 +2247,6 @@ public abstract class AbsSwipeUpHandler<T extends RecentsViewContainer,
         }
         endLauncherTransitionController();
         mRecentsView.onSwipeUpAnimationSuccess();
-        mTaskAnimationManager.setLiveTileCleanUpHandler(() -> {
-            mRecentsView.cleanupRemoteTargets();
-            mInputConsumerProxy.destroy();
-        });
-        mTaskAnimationManager.enableLiveTileRestartListener();
 
         SystemUiProxy.INSTANCE.get(mContext).onOverviewShown(false, TAG);
         doLogGesture(RECENTS, mRecentsView.getCurrentPageTaskView());

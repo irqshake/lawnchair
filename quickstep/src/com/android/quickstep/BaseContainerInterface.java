@@ -63,8 +63,6 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
     @Nullable
     public abstract CONTAINER_TYPE getCreatedContainer();
 
-    public abstract boolean isInLiveTileMode();
-
     public abstract void onAssistantVisibilityChanged(float assistantVisibility);
 
     public abstract boolean allowMinimizeSplitScreen();

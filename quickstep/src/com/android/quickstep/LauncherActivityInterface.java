@@ -199,7 +199,7 @@ public final class LauncherActivityInterface extends
                 : null;
         if (recentsView == null || (!launcher.hasBeenResumed()
                 && recentsView.getRunningTaskViewId() == -1)) {
-            // If live tile has ended, return null.
+            // If launcher is not resumed and there is no running task view, return null.
             return null;
         }
         return recentsView;
@@ -212,7 +212,7 @@ public final class LauncherActivityInterface extends
         if (launcher == null) {
             return null;
         }
-        if (launcher.isStarted() && (isInLiveTileMode() || launcher.hasBeenResumed())) {
+        if (launcher.isStarted() && launcher.hasBeenResumed()) {
             return launcher;
         }
         if (isInMinusOne()) {
@@ -227,12 +227,6 @@ public final class LauncherActivityInterface extends
         QuickstepLauncher launcher = getVisibleLauncher();
         if (launcher == null) {
             return false;
-        }
-        if (isInLiveTileMode()) {
-            RecentsView recentsView = getVisibleRecentsView();
-            if (recentsView == null) {
-                return false;
-            }
         }
 
         closeOverlay();
@@ -282,16 +276,6 @@ public final class LauncherActivityInterface extends
                 // If floating search bar would not show in overview, don't allow all apps
                 // gesture.
                 && OVERVIEW.areElementsVisible(getCreatedContainer(), FLOATING_SEARCH_BAR);
-    }
-
-    @Override
-    public boolean isInLiveTileMode() {
-        QuickstepLauncher launcher = getCreatedContainer();
-
-        return launcher != null
-                && launcher.getStateManager().getState() == OVERVIEW
-                && launcher.isStarted()
-                && TopTaskTracker.INSTANCE.get(launcher).getCachedTopTask(false).isHomeTask();
     }
 
     private boolean isInMinusOne() {

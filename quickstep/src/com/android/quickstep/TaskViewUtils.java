@@ -302,7 +302,7 @@ public final class TaskViewUtils {
                     }
                 });
             } else {
-                // There is no transition animation for app launch from recent in live tile mode so
+                // There is no transition animation for app launch from recents, so
                 // we have to trigger the navigation bar animation from system here.
                 final RecentsAnimationController controller =
                         recentsView.getRecentsAnimationController();
@@ -637,14 +637,9 @@ public final class TaskViewUtils {
             launcherAnim.setDuration(RECENTS_LAUNCH_DURATION);
 
             windowAnimEndListener = new AnimationSuccessListener() {
-                @Override
-                public void onAnimationStart(Animator animation) {
-                    recentsView.onTaskLaunchedInLiveTileMode();
-                }
-
                 // Make sure recents gets fixed up by resetting task alphas and scales, etc.
                 // This should only be run onAnimationSuccess, otherwise finishRecentsAnimation will
-                // interfere with a rapid swipe up to home in the live tile + running task case.
+                // interfere with a rapid swipe up to home in the running task case.
                 @Override
                 public void onAnimationSuccess(Animator animation) {
                     recentsView.finishRecentsAnimation(false /* toRecents */, () -> {
@@ -669,18 +664,6 @@ public final class TaskViewUtils {
                         });
                     });
                 }
-
-                @Override
-                public void onAnimationCancel(Animator animation) {
-                    super.onAnimationCancel(animation);
-                    recentsView.onTaskLaunchedInLiveTileModeCancelled();
-                }
-
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    super.onAnimationEnd(animation);
-                    recentsView.setTaskLaunchCancelledRunnable(null);
-                }
             };
         } else {
             AnimatorPlaybackController controller =
@@ -697,9 +680,6 @@ public final class TaskViewUtils {
             };
         }
         pa.add(launcherAnim);
-        if (recentsView.getRunningTaskIndex() != -1) {
-            pa.addOnFrameCallback(recentsView::redrawLiveTile);
-        }
         anim.play(pa.buildAnim());
 
         // Set the current animation first, before adding windowAnimEndListener. Setting current

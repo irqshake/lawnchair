@@ -26,10 +26,7 @@ import static com.android.quickstep.GestureState.STATE_END_TARGET_ANIMATION_FINI
 import static com.android.quickstep.GestureState.STATE_RECENTS_ANIMATION_INITIALIZED;
 import static com.android.quickstep.GestureState.STATE_RECENTS_ANIMATION_STARTED;
 import static com.android.quickstep.util.ActiveGestureErrorDetector.GestureEvent.START_RECENTS_ANIMATION;
-import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_EXPANDED;
-import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_QUICK_SETTINGS_EXPANDED;
 
-import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
@@ -51,8 +48,6 @@ import com.android.quickstep.views.RecentsView;
 import com.android.systemui.shared.recents.model.ThumbnailData;
 import com.android.systemui.shared.system.ActivityManagerWrapper;
 import com.android.systemui.shared.system.QuickStepContract;
-import com.android.systemui.shared.system.TaskStackChangeListener;
-import com.android.systemui.shared.system.TaskStackChangeListeners;
 
 import java.io.PrintWriter;
 import java.util.HashMap;
@@ -69,33 +64,9 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
     // Temporary until we can hook into gesture state events
     private GestureState mLastGestureState;
     private RemoteAnimationTarget[] mLastAppearedTaskTargets;
-    private Runnable mLiveTileCleanUpHandler;
 
     private boolean mRecentsAnimationStartPending = false;
     private boolean mShouldIgnoreMotionEvents = false;
-
-    private final TaskStackChangeListener mLiveTileRestartListener = new TaskStackChangeListener() {
-        @Override
-        public void onActivityRestartAttempt(ActivityManager.RunningTaskInfo task,
-                                             boolean homeTaskVisible, boolean clearedTask, boolean wasVisible) {
-            if (mLastGestureState == null) {
-                TaskStackChangeListeners.getInstance().unregisterTaskStackListener(
-                        mLiveTileRestartListener);
-                return;
-            }
-            BaseContainerInterface containerInterface = mLastGestureState.getContainerInterface();
-            if (containerInterface.isInLiveTileMode()
-                    && containerInterface.getCreatedContainer() != null) {
-                RecentsView recentsView = containerInterface.getCreatedContainer()
-                        .getOverviewPanel();
-                if (recentsView != null) {
-                    recentsView.launchSideTaskInLiveTileModeForRestartedApp(task.taskId);
-                    TaskStackChangeListeners.getInstance().unregisterTaskStackListener(
-                            mLiveTileRestartListener);
-                }
-            }
-        }
-    };
 
     TaskAnimationManager(Context ctx) {
         mCtx = ctx;
@@ -264,8 +235,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                 if (nonAppTargets == null) {
                     nonAppTargets = new RemoteAnimationTarget[0];
                 }
-                if ((containerInterface.isInLiveTileMode()
-                        || mLastGestureState.getEndTarget() == RECENTS
+                if ((mLastGestureState.getEndTarget() == RECENTS
                         || isNonRecentsStartedTasksAppeared(appearedTaskTargets))
                         && containerInterface.getCreatedContainer() != null) {
                     RecentsView recentsView =
@@ -274,7 +244,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                         ActiveGestureLog.INSTANCE.addLog(
                                 new ActiveGestureLog.CompoundString("Launching side task id=")
                                         .append(appearedTaskTarget.taskId));
-                        recentsView.launchSideTaskInLiveTileMode(appearedTaskTarget.taskId,
+                        recentsView.launchSideTask(appearedTaskTarget.taskId,
                                 appearedTaskTargets,
                                 new RemoteAnimationTarget[0] /* wallpaper */,
                                 nonAppTargets /* nonApps */);
@@ -304,19 +274,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
 
             @Override
             public boolean onSwitchToScreenshot(Runnable onFinished) {
-                if (!containerInterface.isInLiveTileMode()
-                        || containerInterface.getCreatedContainer() == null) {
-                    // No need to switch since tile is already a screenshot.
-                    onFinished.run();
-                } else {
-                    final RecentsView recentsView =
-                            containerInterface.getCreatedContainer().getOverviewPanel();
-                    if (recentsView != null) {
-                        recentsView.switchToScreenshot(onFinished);
-                    } else {
-                        onFinished.run();
-                    }
-                }
+                // No need to switch since tile is already a screenshot.
+                onFinished.run();
                 return true;
             }
         });
@@ -378,18 +337,6 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
 
     public void onSystemUiFlagsChanged(@QuickStepContract.SystemUiStateFlags long lastSysUIFlags,
                                        @QuickStepContract.SystemUiStateFlags long newSysUIFlags) {
-        long isShadeExpandedFlagMask =
-                SYSUI_STATE_NOTIFICATION_PANEL_EXPANDED | SYSUI_STATE_QUICK_SETTINGS_EXPANDED;
-        boolean wasExpanded = hasAnyFlag(lastSysUIFlags, isShadeExpandedFlagMask);
-        boolean isExpanded = hasAnyFlag(newSysUIFlags, isShadeExpandedFlagMask);
-        if (wasExpanded != isExpanded && isExpanded) {
-            // End live tile when expanding the notification panel for the first time from
-            // overview.
-            if (endLiveTile()) {
-                return;
-            }
-        }
-
         boolean wasLocked = SystemUiFlagUtils.isLocked(lastSysUIFlags);
         boolean isLocked = SystemUiFlagUtils.isLocked(newSysUIFlags);
         if (wasLocked != isLocked && isLocked) {
@@ -397,41 +344,6 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
             finishRunningRecentsAnimation(
                     mController != null && mController.getFinishTargetIsLauncher());
         }
-    }
-
-    private boolean hasAnyFlag(long flags, long flagMask) {
-        return (flags & flagMask) != 0;
-    }
-
-    /**
-     * Switches the {@link RecentsView} to screenshot if in live tile mode.
-     *
-     * @return true iff the {@link RecentsView} was in live tile mode and was switched to screenshot
-     */
-    public boolean endLiveTile() {
-        if (mLastGestureState == null) {
-            return false;
-        }
-        BaseContainerInterface containerInterface = mLastGestureState.getContainerInterface();
-        if (!containerInterface.isInLiveTileMode()
-                || containerInterface.getCreatedContainer() == null) {
-            return false;
-        }
-        RecentsView recentsView = containerInterface.getCreatedContainer().getOverviewPanel();
-        if (recentsView == null) {
-            return false;
-        }
-        recentsView.switchToScreenshot(null, () -> recentsView.finishRecentsAnimation(
-                true /* toRecents */, false /* shouldPip */, null));
-        return true;
-    }
-
-    public void setLiveTileCleanUpHandler(Runnable cleanUpHandler) {
-        mLiveTileCleanUpHandler = cleanUpHandler;
-    }
-
-    public void enableLiveTileRestartListener() {
-        TaskStackChangeListeners.getInstance().registerTaskStackListener(mLiveTileRestartListener);
     }
 
     /**
@@ -491,11 +403,6 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
             return;
         }
         ActiveGestureLog.INSTANCE.addLog(/* event= */ "cleanUpRecentsAnimation");
-        if (mLiveTileCleanUpHandler != null) {
-            mLiveTileCleanUpHandler.run();
-            mLiveTileCleanUpHandler = null;
-        }
-        TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mLiveTileRestartListener);
 
         // Release all the target leashes
         if (mTargets != null) {

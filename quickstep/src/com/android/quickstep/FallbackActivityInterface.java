@@ -114,7 +114,7 @@ public final class FallbackActivityInterface extends
     public RecentsView getVisibleRecentsView() {
         RecentsActivity activity = getCreatedContainer();
         if (activity != null) {
-            if (activity.hasBeenResumed() || isInLiveTileMode()) {
+            if (activity.hasBeenResumed()) {
                 return activity.getOverviewPanel();
             }
         }
@@ -174,13 +174,6 @@ public final class FallbackActivityInterface extends
                         }
                     }
                 });
-    }
-
-    @Override
-    public boolean isInLiveTileMode() {
-        RecentsActivity activity = getCreatedContainer();
-        return activity != null && activity.getStateManager().getState() == DEFAULT &&
-                activity.isStarted();
     }
 
     @Override

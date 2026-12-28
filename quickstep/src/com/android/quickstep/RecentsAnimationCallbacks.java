@@ -252,7 +252,7 @@ public class RecentsAnimationCallbacks implements
 
         /**
          * Callback from the system when the recents animation is canceled. {@param thumbnailData}
-         * is passed back for rendering screenshot to replace live tile.
+         * is passed back for rendering a screenshot of the task.
          */
         default void onRecentsAnimationCanceled(
                 @NonNull HashMap<Integer, ThumbnailData> thumbnailDatas) {}

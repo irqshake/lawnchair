@@ -502,7 +502,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     protected Float mLastComputedTaskStartPushOutDistance = null;
     @Nullable
     protected Float mLastComputedTaskEndPushOutDistance = null;
-    protected boolean mEnableDrawingLiveTile = false;
     protected final Rect mTempRect = new Rect();
     protected final RectF mTempRectF = new RectF();
     private final PointF mTempPointF = new PointF();
@@ -661,7 +660,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     protected int mFocusedTaskViewId = -1;
 
     private boolean mTaskIconScaledDown = false;
-    private boolean mRunningTaskShowScreenshot = false;
 
     private boolean mOverviewStateEnabled;
     private boolean mHandleTaskStackChanges;
@@ -800,10 +798,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
 
     @Nullable
     private RunnableList mSideTaskLaunchCallback;
-    @Nullable
-    private TaskLaunchListener mTaskLaunchListener;
-    @Nullable
-    private Runnable mOnTaskLaunchCancelledRunnable;
 
 
     // keeps track of the state of the filter for tasks in recents view
@@ -996,9 +990,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                 dispatchScrollChanged();
             }
             super.dispatchDraw(canvas);
-        }
-        if (mEnableDrawingLiveTile && mRemoteTargetHandles != null) {
-            redrawLiveTile();
         }
     }
 
@@ -1304,36 +1295,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         mSideTaskLaunchCallback.add(callback::executeAllAndDestroy);
     }
 
-    /**
-     * This is a one-time callback when touching in live tile mode. It's reset to null right
-     * after it's called.
-     */
-    public void setTaskLaunchListener(TaskLaunchListener taskLaunchListener) {
-        mTaskLaunchListener = taskLaunchListener;
-    }
-
-    public void onTaskLaunchedInLiveTileMode() {
-        if (mTaskLaunchListener != null) {
-            mTaskLaunchListener.onTaskLaunched();
-            mTaskLaunchListener = null;
-        }
-    }
-
-    /**
-     * This is a one-time callback when touching in live tile mode. It's reset to null right
-     * after it's called.
-     */
-    public void setTaskLaunchCancelledRunnable(Runnable onTaskLaunchCancelledRunnable) {
-        mOnTaskLaunchCancelledRunnable = onTaskLaunchCancelledRunnable;
-    }
-
-    public void onTaskLaunchedInLiveTileModeCancelled() {
-        if (mOnTaskLaunchCancelledRunnable != null) {
-            mOnTaskLaunchCancelledRunnable.run();
-            mOnTaskLaunchCancelledRunnable = null;
-        }
-    }
-
     private void executeSideTaskLaunchCallback() {
         if (mSideTaskLaunchCallback != null) {
             mSideTaskLaunchCallback.executeAllAndDestroy();
@@ -1341,27 +1302,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         }
     }
 
-    /**
-     * TODO(b/195675206) Check both taskIDs from runningTaskViewId
-     *  and launch if either of them is {@param taskId}
-     */
-    public void launchSideTaskInLiveTileModeForRestartedApp(int taskId) {
-        int runningTaskViewId = getTaskViewIdFromTaskId(taskId);
-        if (mRunningTaskViewId == -1 ||
-                mRunningTaskViewId != runningTaskViewId ||
-                mRemoteTargetHandles == null) {
-            return;
-        }
-
-        TransformParams params = mRemoteTargetHandles[0].getTransformParams();
-        RemoteAnimationTargets targets = params.getTargetSet();
-        if (targets != null && targets.findTask(taskId) != null) {
-            launchSideTaskInLiveTileMode(taskId, targets.apps, targets.wallpapers,
-                    targets.nonApps);
-        }
-    }
-
-    public void launchSideTaskInLiveTileMode(int taskId, RemoteAnimationTarget[] apps,
+    public void launchSideTask(int taskId, RemoteAnimationTarget[] apps,
             RemoteAnimationTarget[] wallpaper, RemoteAnimationTarget[] nonApps) {
         AnimatorSet anim = new AnimatorSet();
         TaskView taskView = getTaskViewByTaskId(taskId);
@@ -2094,7 +2035,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             }
         }
         // resetTaskVisuals is called at the end of dismiss animation which could update
-        // primary and secondary translation of the live tile cut out. We will need to do so
+        // primary and secondary translation of the task simulator. We will need to do so
         // here accordingly.
         runActionOnRemoteHandles(remoteTargetHandle -> {
             TaskViewSimulator simulator = remoteTargetHandle.getTaskViewSimulator();
@@ -2105,9 +2046,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         });
         // Similar to setRunningTaskHidden below, reapply the state before runningTaskView is
         // null.
-        if (!mRunningTaskShowScreenshot) {
-            setRunningTaskViewShowScreenshot(mRunningTaskShowScreenshot);
-        }
         if (mRunningTaskTileHidden) {
             setRunningTaskHidden(mRunningTaskTileHidden);
         }
@@ -2760,21 +2698,13 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         mTaskListChangeId = -1;
         mFocusedTaskViewId = -1;
 
-        Log.d(TAG, "reset - mEnableDrawingLiveTile: " + mEnableDrawingLiveTile
-                + ", mRecentsAnimationController: " + mRecentsAnimationController);
-        if (mEnableDrawingLiveTile) {
-            if (mRecentsAnimationController != null) {
-                // We owns mRecentsAnimationController, finish it now to clean up.
-                finishRecentsAnimation(true /* toRecents */, null);
-            } else {
-                // Only clean up target set if we no longer owns mRecentsAnimationController.
-                runActionOnRemoteHandles(remoteTargetHandle ->
-                        remoteTargetHandle.getTransformParams().setTargetSet(null));
-            }
-            setEnableDrawingLiveTile(false);
+        if (mRecentsAnimationController != null) {
+            mRecentsAnimationController = null;
         }
-        runActionOnRemoteHandles(remoteTargetHandle ->
-                remoteTargetHandle.getTaskViewSimulator().setDrawsBelowRecents(false));
+        runActionOnRemoteHandles(remoteTargetHandle -> {
+            remoteTargetHandle.getTransformParams().setTargetSet(null);
+            remoteTargetHandle.getTaskViewSimulator().setDrawsBelowRecents(false);
+        });
         if (!FeatureFlags.enableSplitContextually()) {
             resetFromSplitSelectionState();
         }
@@ -2908,7 +2838,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
 
         showCurrentTask(mActiveGestureRunningTasks);
         setEnableFreeScroll(false);
-        setEnableDrawingLiveTile(false);
         setRunningTaskHidden(true);
         setTaskIconScaledDown(true);
     }
@@ -2932,16 +2861,12 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             return;
         }
 
-        if (mRunningTaskShowScreenshot) {
+        // Animate the rotation after ensuring the running task is a static screenshot.
+        switchToScreenshot(() -> {
             animateRotation(newRotation);
-        } else {
-            // Animate the rotation and stops running task
-            switchToScreenshot(() -> {
-                animateRotation(newRotation);
-                finishRecentsAnimation(true /* toRecents */, false /* shouldPip */,
-                        null /* onFinishComplete */);
-            });
-        }
+            finishRecentsAnimation(true /* toRecents */, false /* shouldPip */,
+                    null /* onFinishComplete */);
+        });
     }
 
     private void animateRotation(int newRotation) {
@@ -3038,8 +2963,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         }
 
         setEnableFreeScroll(true);
-        setEnableDrawingLiveTile(mCurrentGestureEndTarget == GestureState.GestureEndTarget.RECENTS);
-        Log.d(TAG, "onGestureAnimationEnd - mEnableDrawingLiveTile: " + mEnableDrawingLiveTile);
         setRunningTaskHidden(false);
         animateUpTaskIconScale();
         animateActionsViewIn();
@@ -3123,7 +3046,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         setCurrentTask(runningTaskViewId);
         mFocusedTaskViewId = enableGridOnlyOverview() ? INVALID_TASK_ID : runningTaskViewId;
         runOnPageScrollsInitialized(() -> setCurrentPage(getRunningTaskIndex()));
-        setRunningTaskViewShowScreenshot(false);
         setRunningTaskHidden(runningTaskTileHidden);
         // Update task size after setting current task.
         updateTaskSize();
@@ -3161,26 +3083,13 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         if (mRunningTaskViewId != -1) {
             // Reset the state on the old running task view
             setTaskIconScaledDown(false);
-            setRunningTaskViewShowScreenshot(true);
             setRunningTaskHidden(false);
         }
         setRunningTaskViewId(runningTaskViewId);
     }
 
     private void setRunningTaskViewId(int runningTaskViewId) {
-        int prevRunningTaskViewId = mRunningTaskViewId;
         mRunningTaskViewId = runningTaskViewId;
-
-        if (Flags.enableRefactorTaskThumbnail()) {
-            TaskView previousRunningTaskView = getTaskViewFromTaskViewId(prevRunningTaskViewId);
-            if (previousRunningTaskView != null) {
-                previousRunningTaskView.notifyIsRunningTaskUpdated();
-            }
-            TaskView newRunningTaskView = getTaskViewFromTaskViewId(runningTaskViewId);
-            if (newRunningTaskView != null) {
-                newRunningTaskView.notifyIsRunningTaskUpdated();
-            }
-        }
     }
 
     private int getTaskViewIdFromTaskId(int taskId) {
@@ -3200,14 +3109,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                 AccessibilityManagerCompat.sendCustomAccessibilityEvent(runningTask,
                         AccessibilityEvent.TYPE_VIEW_FOCUSED, null);
             }
-        }
-    }
-
-    private void setRunningTaskViewShowScreenshot(boolean showScreenshot) {
-        mRunningTaskShowScreenshot = showScreenshot;
-        TaskView runningTaskView = getRunningTaskView();
-        if (runningTaskView != null) {
-            runningTaskView.setShouldShowScreenshot(mRunningTaskShowScreenshot);
         }
     }
 
@@ -3606,18 +3507,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         anim.add(ObjectAnimator.ofFloat(taskView, secondaryViewTranslate,
                 verticalFactor * secondaryTaskDimension * 2).setDuration(duration), LINEAR, sp);
 
-        if (taskView.isRunningTask()) {
-            anim.addOnFrameCallback(() -> {
-                if (!mEnableDrawingLiveTile) return;
-                runActionOnRemoteHandles(
-                        remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
-                                .taskSecondaryTranslation.value = getPagedOrientationHandler()
-                                .getSecondaryValue(taskView.getTranslationX(),
-                                        taskView.getTranslationY()
-                                ));
-                redrawLiveTile();
-            });
-        }
     }
 
     /**
@@ -3894,16 +3783,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                             dismissTranslationInterpolationEnd
                                     - halfAdditionalDismissTranslationOffset,
                             END_DISMISS_TRANSLATION_INTERPOLATION_OFFSET, 1);
-                    if (mEnableDrawingLiveTile && taskView.isRunningTask()) {
-                        anim.addOnFrameCallback(() -> {
-                            runActionOnRemoteHandles(
-                                    remoteTargetHandle ->
-                                            remoteTargetHandle.getTaskViewSimulator()
-                                                    .taskPrimaryTranslation.value =
-                                                    TaskView.GRID_END_TRANSLATION_X.get(taskView));
-                            redrawLiveTile();
-                        });
-                    }
                 }
 
                 // Change alpha of clear all if translating grid to hide it
@@ -3989,20 +3868,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                             )
                     );
 
-                    if (mEnableDrawingLiveTile && child instanceof TaskView
-                            && ((TaskView) child).isRunningTask()) {
-                        anim.addOnFrameCallback(() -> {
-                            runActionOnRemoteHandles(
-                                    remoteTargetHandle ->
-                                            remoteTargetHandle.getTaskViewSimulator()
-                                                    .taskPrimaryTranslation.value =
-                                                    getPagedOrientationHandler().getPrimaryValue(
-                                                            child.getTranslationX(),
-                                                            child.getTranslationY()
-                                                    ));
-                            redrawLiveTile();
-                        });
-                    }
                     needsCurveUpdates = true;
                 }
             } else if (child instanceof TaskView) {
@@ -4105,16 +3970,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         mPendingAnimation.addEndListener(new Consumer<Boolean>() {
             @Override
             public void accept(Boolean success) {
-                if (mEnableDrawingLiveTile && dismissedTaskView.isRunningTask() && success) {
-                    finishRecentsAnimation(true /* toRecents */, false /* shouldPip */,
-                            () -> onEnd(success));
-                } else {
-                    onEnd(success);
-                }
-            }
-
-            @SuppressWarnings("WrongCall")
-            private void onEnd(boolean success) {
                 // Reset task translations as they may have updated via animations in
                 // createTaskDismissAnimation
                 resetTaskVisuals();
@@ -4858,12 +4713,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
                     ? ((TaskView) child).getPrimaryTaskOffsetTranslationProperty()
                     : getPagedOrientationHandler().getPrimaryViewTranslate();
             translationPropertyX.set(child, totalTranslationX);
-            if (mEnableDrawingLiveTile && i == getRunningTaskIndex()) {
-                runActionOnRemoteHandles(
-                        remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
-                                .taskPrimaryTranslation.value = totalTranslationX);
-                redrawLiveTile();
-            }
 
             if (showAsGrid && enableGridOnlyOverview() && child instanceof TaskView) {
                 float totalTranslationY = getVerticalOffsetSize(i, modalOffset);
@@ -5561,7 +5410,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         runActionOnRemoteHandles(
                 remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
                         .addOverviewToAppAnim(mPendingAnimation, interpolator));
-        mPendingAnimation.addOnFrameCallback(this::redrawLiveTile);
         mPendingAnimation.addEndListener(isSuccess -> {
             if (isSuccess) {
                 if (tv instanceof GroupedTaskView && hasAllValidTaskIds(tv.getTaskIds())
@@ -5652,19 +5500,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
     @Override
     protected boolean isPageOrderFlipped() {
         return true;
-    }
-
-    public void setEnableDrawingLiveTile(boolean enableDrawingLiveTile) {
-        mEnableDrawingLiveTile = enableDrawingLiveTile;
-    }
-
-    public void redrawLiveTile() {
-        runActionOnRemoteHandles(remoteTargetHandle -> {
-            TransformParams params = remoteTargetHandle.getTransformParams();
-            if (params.getTargetSet() != null) {
-                remoteTargetHandle.getTaskViewSimulator().apply(params);
-            }
-        });
     }
 
     public RemoteTargetHandle[] getRemoteTargetHandles() {
@@ -5759,7 +5594,7 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
 
         final boolean sendUserLeaveHint = toRecents && shouldPip;
         if (sendUserLeaveHint) {
-            // Notify the SysUI to use fade-in animation when entering PiP from live tile.
+            // Notify the SysUI to use fade-in animation when entering PiP from Overview.
             final SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(getContext());
             systemUiProxy.setPipAnimationTypeToAlpha();
             systemUiProxy.setShelfHeight(true, mContainer.getDeviceProfile().hotseatBarSizePx);
@@ -5791,9 +5626,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         Log.d(TAG, "onRecentsAnimationComplete "
                 + "- mRecentsAnimationController: " + mRecentsAnimationController
                 + ", mSideTaskLaunchCallback: " + mSideTaskLaunchCallback);
-        // At this point, the recents animation is not running and if the animation was canceled
-        // by a display rotation then reset this state to show the screenshot
-        setRunningTaskViewShowScreenshot(true);
         // After we finish the recents animation, the current task id should be correctly
         // reset so that when the task is launched from Overview later, it goes through the
         // flow of starting a new task instead of finishing recents animation to app. A
@@ -6215,7 +6047,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             return;
         }
 
-        setRunningTaskViewShowScreenshot(true);
         for (TaskContainer container : taskView.getTaskContainers()) {
             if (container == null) {
                 continue;
@@ -6244,7 +6075,6 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             Runnable onFinishRunnable) {
         final TaskView taskView = getRunningTaskView();
         if (taskView != null) {
-            taskView.setShouldShowScreenshot(true);
             taskView.refreshThumbnails(thumbnailDatas);
             ViewUtils.postFrameDrawn(taskView, onFinishRunnable);
         } else {
@@ -6632,7 +6462,4 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         }
     }
 
-    public interface TaskLaunchListener {
-        void onTaskLaunched();
-    }
 }

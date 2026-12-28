@@ -45,10 +45,6 @@ public class FallbackTaskbarUIController extends TaskbarUIController {
                 @Override
                 public void onStateTransitionStart(RecentsState toState) {
                     animateToRecentsState(toState);
-
-                    // Handle tapping on live tile.
-                    getRecentsView().setTaskLaunchListener(toState == RecentsState.DEFAULT
-                            ? (() -> animateToRecentsState(RecentsState.BACKGROUND_APP)) : null);
                 }
 
                 @Override

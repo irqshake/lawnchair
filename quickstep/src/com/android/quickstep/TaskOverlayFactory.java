@@ -27,7 +27,6 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
 import com.android.launcher3.BaseActivity;
@@ -174,21 +173,6 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
         }
 
         /**
-         * End rendering live tile in Overview.
-         *
-         * @param callback callback to run, after switching to screenshot
-         */
-        public void endLiveTileMode(@NonNull Runnable callback) {
-            RecentsView recentsView = mTaskContainer.getThumbnailViewDeprecated().getTaskView().getRecentsView();
-            // Task has already been dismissed
-            if (recentsView == null)
-                return;
-            recentsView.switchToScreenshot(
-                    () -> recentsView.finishRecentsAnimation(true /* toRecents */,
-                            false /* shouldPip */, callback));
-        }
-
-        /**
          * Called to save screenshot of the task thumbnail.
          */
         @SuppressLint("NewApi")
@@ -331,15 +315,15 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
 
             @SuppressLint("NewApi")
             public void onScreenshot() {
-                endLiveTileMode(() -> saveScreenshot(mTask));
+                saveScreenshot(mTask);
             }
 
             public void onSplit() {
-                endLiveTileMode(TaskOverlay.this::enterSplitSelect);
+                enterSplitSelect();
             }
 
             public void onSaveAppPair() {
-                endLiveTileMode(TaskOverlay.this::saveAppPair);
+                saveAppPair();
             }
         }
     }

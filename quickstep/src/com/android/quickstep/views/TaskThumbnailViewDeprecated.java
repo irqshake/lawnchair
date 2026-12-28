@@ -31,8 +31,6 @@ import android.graphics.ColorFilter;
 import android.graphics.Insets;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -134,8 +132,6 @@ public class TaskThumbnailViewDeprecated extends View implements ViewPool.Reusab
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mSplashBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mClearPaint = new Paint();
-    private final Paint mDimmingPaintAfterClearing = new Paint();
     private final int mDimColor;
 
     // Contains the portion of the thumbnail that is clipped when fullscreen progress = 0.
@@ -177,13 +173,11 @@ public class TaskThumbnailViewDeprecated extends View implements ViewPool.Reusab
         mPaint.setFilterBitmap(true);
         mBackgroundPaint.setColor(Color.WHITE);
         mSplashBackgroundPaint.setColor(Color.WHITE);
-        mClearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         mContainer = RecentsViewContainer.containerFromContext(context);
         // Initialize with placeholder value. It is overridden later by TaskView
         mFullscreenParams = TEMP_PARAMS.get(context);
 
         mDimColor = RecentsView.getForegroundScrimDimColor(context);
-        mDimmingPaintAfterClearing.setColor(mDimColor);
     }
 
     /**
@@ -216,10 +210,10 @@ public class TaskThumbnailViewDeprecated extends View implements ViewPool.Reusab
      *
      * @param refreshNow whether the {@code thumbnailData} will be used to redraw immediately.
      *                   In most cases, we use the {@link #setThumbnail(Task, ThumbnailData)}
-     *                   version with {@code refreshNow} is true. The only exception is
-     *                   in the live tile case that we grab a screenshot when user enters Overview
-     *                   upon swipe up so that a usable screenshot is accessible immediately when
-     *                   recents animation needs to be finished / cancelled.
+     *                   version with {@code refreshNow} is true. The exception is when we grab a
+     *                   screenshot when the user enters Overview upon swipe up so that a usable
+     *                   screenshot is accessible immediately when the recents animation needs to
+     *                   be finished or cancelled.
      */
     public void setThumbnail(@Nullable Task task, @Nullable ThumbnailData thumbnailData,
             boolean refreshNow) {
@@ -373,14 +367,6 @@ public class TaskThumbnailViewDeprecated extends View implements ViewPool.Reusab
 
     public void drawOnCanvas(Canvas canvas, float x, float y, float width, float height,
             float cornerRadius) {
-        if (mTask != null && getTaskView().isRunningTask()
-                && !getTaskView().getShouldShowScreenshot()) {
-            canvas.drawRoundRect(x, y, width, height, cornerRadius, cornerRadius, mClearPaint);
-            canvas.drawRoundRect(x, y, width, height, cornerRadius, cornerRadius,
-                    mDimmingPaintAfterClearing);
-            return;
-        }
-
         // Always draw the background since the snapshots might be translucent or partially empty
         // (For example, tasks been reparented out of dismissing split root when drag-to-dismiss
         // split screen).
@@ -555,7 +541,6 @@ public class TaskThumbnailViewDeprecated extends View implements ViewPool.Reusab
         ColorFilter filter = getColorFilter(mDimAlpha);
         mBackgroundPaint.setColorFilter(filter);
         int alpha = (int) (mDimAlpha * 255);
-        mDimmingPaintAfterClearing.setAlpha(alpha);
         if (mBitmapShader != null) {
             mPaint.setColorFilter(filter);
         } else {

@@ -155,7 +155,7 @@ public class BaseDepthController {
             return;
         }
         // Wallpaper blur is rendered by Lawnchair itself; keep SurfaceFlinger blur disabled to
-        // avoid its overhead and cross-window blur leaking into live-tile app surfaces.
+        // avoid its overhead and cross-window blur leaking into app surfaces.
         SurfaceControl.Transaction transaction = mTransaction
                 .setBackgroundBlurRadius(mSurface, 0)
                 .setOpaque(mSurface, isSurfaceOpaque);

@@ -164,8 +164,7 @@ public class OverviewInputConsumer<S extends BaseState<S>, T extends RecentsView
         // mode somehow is not changed to false by the Android framework. The
         // subsequent key events (e.g. DPAD_LEFT, DPAD_RIGHT) can only be dispatched
         // to focused views, while focus can only be requested in
-        // {@link View#requestFocusNoSearch(int, Rect)} when touch mode is false. To
-        // note, here we launch overview with live tile.
+        // {@link View#requestFocusNoSearch(int, Rect)} when touch mode is false.
         mHasSetTouchModeForFirstDPadEvent = true;
         viewRoot.getViewRootImpl().touchModeChanged(false);
     }

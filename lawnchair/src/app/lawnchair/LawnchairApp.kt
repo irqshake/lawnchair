@@ -203,7 +203,7 @@ class LawnchairApp : Application() {
         val isRecentsComponent = recentsComponent.packageName == packageName &&
             recentsComponent.className == RecentsActivity::class.java.name
         if (!isRecentsComponent) {
-            Log.d(TAG, "config_recentsComponentName ($recentsComponent) is not Lawnchair, disabling recents")
+            Log.d(TAG, "config_recentsComponentName ($recentsComponent) is not Stoke Launcher, disabling recents")
             return false
         }
 

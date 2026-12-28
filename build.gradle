@@ -293,9 +293,6 @@ android {
             isDefault true
         }
 
-        configureEach {
-            resValue("string", "launcher_component", "${applicationId}/app.lawnchair.LawnchairLauncher")
-        }
     }
 
     sourceSets {

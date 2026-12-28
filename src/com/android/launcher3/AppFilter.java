@@ -24,8 +24,8 @@ public class AppFilter {
                 context.getResources().getStringArray(R.array.filtered_components))
                 .map(ComponentName::unflattenFromString)
                 .collect(Collectors.toSet());
-        mLauncherComponent = ComponentName.unflattenFromString(
-                context.getString(R.string.launcher_component));
+        mLauncherComponent = new ComponentName(
+                context.getPackageName(), "app.lawnchair.LawnchairLauncher");
         mPrefs = Utilities.getPrefs(context);
     }
 

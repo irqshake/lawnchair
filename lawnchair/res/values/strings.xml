@@ -238,13 +238,10 @@
     <string name="app_closing_animation_glide">Glide</string>
     <string name="app_closing_animation_drift">Drift</string>
     <string name="app_closing_animation_fade">Fade</string>
-    <string name="app_closing_animation_feather">Feather</string>
-    <string name="app_closing_animation_pocket">Pocket</string>
     <string name="app_closing_animation_cascade">Cascade</string>
     <string name="app_closing_animation_iris">Iris</string>
     <string name="app_closing_animation_magnet">Magnet</string>
     <string name="app_closing_animation_ripple">Ripple</string>
-    <string name="app_closing_animation_system_default">System default</string>
 
     <!--App opening animation-->
     <string name="app_opening_animation">App opening animation</string>

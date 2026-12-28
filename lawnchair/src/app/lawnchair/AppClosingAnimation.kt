@@ -22,100 +22,64 @@ import com.android.launcher3.R
 enum class AppClosingAnimation(
     val value: String,
     @StringRes val labelRes: Int,
-    val overlaySupported: Boolean,
     val overlayDurationMs: Long,
 ) {
     DEFAULT(
         "default",
         R.string.app_closing_animation_default,
-        overlaySupported = true,
         overlayDurationMs = 420L,
     ),
     SETTLE(
         "settle",
         R.string.app_closing_animation_settle,
-        overlaySupported = true,
-        overlayDurationMs = 460L,
+        overlayDurationMs = 480L,
     ),
     GLIDE(
         "glide",
         R.string.app_closing_animation_glide,
-        overlaySupported = true,
-        overlayDurationMs = 360L,
+        overlayDurationMs = 340L,
     ),
     DRIFT(
         "drift",
         R.string.app_closing_animation_drift,
-        overlaySupported = true,
-        overlayDurationMs = 360L,
+        overlayDurationMs = 380L,
     ),
     FADE(
         "fade",
         R.string.app_closing_animation_fade,
-        overlaySupported = true,
-        overlayDurationMs = 260L,
-    ),
-    FEATHER(
-        "feather",
-        R.string.app_closing_animation_feather,
-        overlaySupported = true,
-        overlayDurationMs = 220L,
-    ),
-    POCKET(
-        "pocket",
-        R.string.app_closing_animation_pocket,
-        overlaySupported = true,
-        overlayDurationMs = 340L,
+        overlayDurationMs = 240L,
     ),
     CASCADE(
         "cascade",
         R.string.app_closing_animation_cascade,
-        overlaySupported = false,
-        overlayDurationMs = 420L,
+        overlayDurationMs = 460L,
     ),
     IRIS(
         "iris",
         R.string.app_closing_animation_iris,
-        overlaySupported = true,
-        overlayDurationMs = 460L,
+        overlayDurationMs = 520L,
     ),
     MAGNET(
         "magnet",
         R.string.app_closing_animation_magnet,
-        overlaySupported = true,
-        overlayDurationMs = 340L,
+        overlayDurationMs = 320L,
     ),
     RIPPLE(
         "ripple",
         R.string.app_closing_animation_ripple,
-        overlaySupported = true,
-        overlayDurationMs = 360L,
-    ),
-    SYSTEM_DEFAULT(
-        "system_default",
-        R.string.app_closing_animation_system_default,
-        overlaySupported = true,
-        overlayDurationMs = 0L,
+        overlayDurationMs = 340L,
     ),
     ;
 
-    /**
-     * Whether this style needs Lawnchair to be the system recents provider for full
-     * window-level rendering. All other styles can also run through the GestureNavContract
-     * launcher overlay when recents are unavailable.
-     */
-    val requiresRecents: Boolean
-        get() = !overlaySupported
-
     companion object {
         /**
-         * Parses both current style values and legacy overlay values so existing settings keep
+         * Parses both current style values and removed style values so existing settings keep
          * working after the upgrade.
          */
         fun fromValue(value: String): AppClosingAnimation = when (value) {
-            "none" -> SYSTEM_DEFAULT
-            "suck_in" -> DEFAULT
-            "fade_in" -> FADE
+            "none", "system_default", "suck_in" -> DEFAULT
+            "fade_in", "feather" -> FADE
+            "pocket" -> GLIDE
             else -> entries.find { it.value == value } ?: DEFAULT
         }
     }

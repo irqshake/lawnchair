@@ -163,8 +163,7 @@ fun HomeScreenPreferences(
                             value = animation,
                             enabled = recentsEnabled ||
                                 animation == AppClosingAnimation.DEFAULT ||
-                                animation == AppClosingAnimation.SYSTEM_DEFAULT ||
-                                (gncEnabled && animation.overlaySupported),
+                                gncEnabled,
                             label = { stringResource(id = animation.labelRes) },
                         )
                     }

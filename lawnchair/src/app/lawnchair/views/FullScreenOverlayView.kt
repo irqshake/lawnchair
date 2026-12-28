@@ -35,6 +35,8 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.util.cached
 import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 class FullScreenOverlayView @JvmOverloads constructor(
     context: Context,
@@ -145,9 +147,9 @@ class FullScreenOverlayView @JvmOverloads constructor(
 
         when (style) {
             AppClosingAnimation.DEFAULT,
-            AppClosingAnimation.POCKET,
             AppClosingAnimation.SETTLE,
             AppClosingAnimation.GLIDE,
+            AppClosingAnimation.CASCADE,
             AppClosingAnimation.IRIS,
             AppClosingAnimation.MAGNET,
             -> {
@@ -155,55 +157,60 @@ class FullScreenOverlayView @JvmOverloads constructor(
                     AppClosingAnimation.SETTLE, AppClosingAnimation.IRIS ->
                         SETTLE_EASE.getInterpolation(progress)
 
-                    AppClosingAnimation.GLIDE, AppClosingAnimation.POCKET ->
-                        GLIDE_EASE.getInterpolation(progress)
-
+                    AppClosingAnimation.GLIDE -> GLIDE_EASE.getInterpolation(progress)
+                    AppClosingAnimation.CASCADE -> CASCADE_EASE.getInterpolation(progress)
                     AppClosingAnimation.MAGNET -> SNAP_EASE.getInterpolation(progress)
-
                     else -> SMOOTH_EASE.getInterpolation(progress)
                 }
                 targetScale = 1f - eased
                 targetTranslationX = dx * eased
                 targetTranslationY = dy * eased
-                radiusProgress = eased
+                radiusProgress = when (style) {
+                    AppClosingAnimation.IRIS -> sqrt(eased.coerceIn(0f, 1f))
+                    AppClosingAnimation.SETTLE -> 1f - (1f - eased) * (1f - eased)
+                    AppClosingAnimation.CASCADE -> eased * eased * (3f - 2f * eased)
+                    AppClosingAnimation.MAGNET -> {
+                        val inv = 1f - eased
+                        1f - inv * inv * inv
+                    }
+
+                    else -> eased
+                }
                 targetAlpha = when (style) {
-                    AppClosingAnimation.GLIDE -> fadeAfter(progress, 0.55f)
-                    AppClosingAnimation.MAGNET -> fadeAfter(progress, 0.62f)
-                    AppClosingAnimation.IRIS -> fadeAfter(progress, 0.82f)
-                    AppClosingAnimation.POCKET -> fadeAfter(progress, 0.72f)
-                    AppClosingAnimation.SETTLE -> fadeAfter(progress, 0.78f)
-                    else -> fadeAfter(progress, 0.74f)
+                    AppClosingAnimation.GLIDE -> fadeAfter(progress, 0.58f)
+                    AppClosingAnimation.MAGNET -> fadeAfter(progress, 0.64f)
+                    AppClosingAnimation.IRIS -> fadeAfter(progress, 0.86f)
+                    AppClosingAnimation.SETTLE -> fadeAfter(progress, 0.82f)
+                    AppClosingAnimation.CASCADE -> fadeAfter(progress, 0.74f)
+                    else -> fadeAfter(progress, 0.76f)
+                }
+                if (style == AppClosingAnimation.CASCADE) {
+                    // Give cascading windows a gentle arc instead of a straight linear slide.
+                    targetTranslationY += height * 0.035f * sin(eased * Math.PI).toFloat()
                 }
             }
 
             AppClosingAnimation.DRIFT -> {
                 val eased = SOFT_EASE.getInterpolation(progress)
-                targetScale = 1f - 0.06f * eased
-                targetTranslationX = dx * 0.15f * eased
-                targetTranslationY = height * 0.12f * eased
+                targetScale = 1f - 0.08f * eased
+                targetTranslationX = dx * 0.28f * eased
+                targetTranslationY = height * 0.14f * eased
+                radiusProgress = 0.55f * eased
                 targetAlpha = 1f - eased
             }
 
             AppClosingAnimation.FADE -> {
-                targetAlpha = 1f - SOFT_EASE.getInterpolation(progress)
-            }
-
-            AppClosingAnimation.FEATHER -> {
-                val eased = SOFT_EASE.getInterpolation(progress)
-                targetScale = 1f - 0.015f * eased
-                targetAlpha = 1f - eased
+                val eased = SMOOTH_EASE.getInterpolation(progress)
+                targetScale = 1f - 0.05f * eased
+                radiusProgress = 0.35f * eased
+                targetAlpha = 1f - FADE_OUT_EASE.getInterpolation(progress)
             }
 
             AppClosingAnimation.RIPPLE -> {
                 val eased = SMOOTH_EASE.getInterpolation(progress)
-                targetScale = 1f + 0.08f * eased
-                targetAlpha = 1f - eased
-            }
-
-            AppClosingAnimation.CASCADE,
-            AppClosingAnimation.SYSTEM_DEFAULT,
-            -> {
-                targetAlpha = 1f - progress
+                targetScale = 1f + 0.14f * eased
+                radiusProgress = 0.55f * eased
+                targetAlpha = 1f - progress * progress * (3f - 2f * progress)
             }
         }
 
@@ -229,8 +236,10 @@ class FullScreenOverlayView @JvmOverloads constructor(
         private val SMOOTH_EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
         private val SETTLE_EASE = PathInterpolator(0.18f, 0.95f, 0.22f, 1f)
         private val GLIDE_EASE = PathInterpolator(0.25f, 0.82f, 0.25f, 1f)
+        private val CASCADE_EASE = PathInterpolator(0.16f, 0.86f, 0.28f, 1f)
         private val SNAP_EASE = PathInterpolator(0.55f, 0f, 0.15f, 1f)
         private val SOFT_EASE = PathInterpolator(0.3f, 0.1f, 0.25f, 1f)
+        private val FADE_OUT_EASE = PathInterpolator(0.4f, 0f, 0.75f, 1f)
     }
 }
 
@@ -240,17 +249,7 @@ fun Activity.showFullScreenOverlay(
     onOverlayReady: () -> Unit,
 ) {
     val pref2 = PreferenceManager2.getInstance(this)
-    val selectedStyle = pref2.appClosingAnimation.cached()
-    val style = if (selectedStyle.overlaySupported) {
-        selectedStyle
-    } else {
-        AppClosingAnimation.DEFAULT
-    }
-    if (style == AppClosingAnimation.SYSTEM_DEFAULT) {
-        onOverlayReady()
-        return
-    }
-
+    val style = pref2.appClosingAnimation.cached()
     val overlayView = FullScreenOverlayView(this)
     val targetRootView = rootView ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
     overlayView.pointyEndView(endView)

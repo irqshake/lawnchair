@@ -2441,10 +2441,28 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
         for (int i = 0; i < getTaskViewCount(); i++) {
             TaskView taskView = requireTaskViewAt(i);
             int childIndex = indexOfChild(taskView);
-            float pages = (getScrollForPage(childIndex) - scroll) / stride;
+            float pages = getRecentsStylePages(taskView, childIndex, scroll, stride);
             applyRecentsStyleTransform(taskView, style, pages, stride, density);
         }
         updateRecentsStyleDrawingOrder(true, scroll, stride);
+    }
+
+    /**
+     * Returns the task's page offset, including any dismissal translation that moves it toward
+     * the focused page. This keeps style transforms in sync while remaining tasks slide into
+     * focus during a task dismissal.
+     */
+    private float getRecentsStylePages(TaskView taskView, int childIndex, int scroll,
+            float stride) {
+        float pageOffset = getScrollForPage(childIndex) - scroll;
+        float dismissTranslation = taskView.getPrimaryDismissTranslation();
+        if (dismissTranslation != 0f) {
+            float effectiveOffset = pageOffset + dismissTranslation;
+            if (Math.abs(effectiveOffset) < Math.abs(pageOffset)) {
+                pageOffset = effectiveOffset;
+            }
+        }
+        return pageOffset / stride;
     }
 
     private void applyRecentsStyleTransform(TaskView taskView, RecentsStyle style, float pages,
@@ -2527,7 +2545,8 @@ public abstract class RecentsView<CONTAINER_TYPE extends Context & RecentsViewCo
             if (!(getChildAt(i) instanceof TaskView)) {
                 continue;
             }
-            float absPages = Math.abs((getScrollForPage(i) - scroll) / stride);
+            TaskView taskView = (TaskView) getChildAt(i);
+            float absPages = Math.abs(getRecentsStylePages(taskView, i, scroll, stride));
             int position = taskCount;
             while (position > 0 && mRecentsStyleDrawingOffsets[position - 1] < absPages) {
                 mRecentsStyleDrawingOffsets[position] =

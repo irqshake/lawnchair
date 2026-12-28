@@ -1466,6 +1466,9 @@ constructor(
         applyRecentsStyleTransform()
     }
 
+    fun getPrimaryDismissTranslation(): Float =
+        pagedOrientationHandler.getPrimaryValue(dismissTranslationX, dismissTranslationY)
+
     fun resetRecentsStyleTransform() {
         if (recentsStyleScale == 1f &&
             recentsStyleTranslationX == 0f &&

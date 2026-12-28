@@ -49,7 +49,7 @@ class TaskOverlayFactoryImpl(@Suppress("UNUSED_PARAMETER") context: Context) : T
 
             override fun onShare() {
                 if (mIsAllowedByPolicy) {
-                    endLiveTileMode { mImageApi.startShareActivity(null) }
+                    mImageApi.startShareActivity(null)
                 } else {
                     showBlockedByPolicyMessage()
                 }
@@ -57,7 +57,7 @@ class TaskOverlayFactoryImpl(@Suppress("UNUSED_PARAMETER") context: Context) : T
 
             override fun onLens() {
                 if (mIsAllowedByPolicy) {
-                    endLiveTileMode { mImageApi.startLensActivity() }
+                    mImageApi.startLensActivity()
                 } else {
                     showBlockedByPolicyMessage()
                 }

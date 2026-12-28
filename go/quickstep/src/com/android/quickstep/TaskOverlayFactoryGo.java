@@ -275,7 +275,7 @@ public final class TaskOverlayFactoryGo extends TaskOverlayFactory {
             @SuppressLint("NewApi")
             public void onListen() {
                 if (mIsAllowedByPolicy) {
-                    endLiveTileMode(() -> sendNIUIntent(ACTION_LISTEN));
+                    sendNIUIntent(ACTION_LISTEN);
                 } else {
                     showBlockedByPolicyMessage();
                 }
@@ -284,7 +284,7 @@ public final class TaskOverlayFactoryGo extends TaskOverlayFactory {
             @SuppressLint("NewApi")
             public void onTranslate() {
                 if (mIsAllowedByPolicy) {
-                    endLiveTileMode(() -> sendNIUIntent(ACTION_TRANSLATE));
+                    sendNIUIntent(ACTION_TRANSLATE);
                 } else {
                     showBlockedByPolicyMessage();
                 }
@@ -293,7 +293,7 @@ public final class TaskOverlayFactoryGo extends TaskOverlayFactory {
             @SuppressLint("NewApi")
             public void onSearch() {
                 if (mIsAllowedByPolicy) {
-                    endLiveTileMode(() -> sendNIUIntent(ACTION_SEARCH));
+                    sendNIUIntent(ACTION_SEARCH);
                 } else {
                     showBlockedByPolicyMessage();
                 }

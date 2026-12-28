@@ -56,7 +56,7 @@ class PreferenceManager private constructor(private val context: Context) :
     val folderRows = IdpIntPref("pref_folderRows", { numFolderRows[INDEX_DEFAULT] }, reloadGrid)
 
     val drawerOpacity = FloatPref("pref_drawerOpacity", 1F, recreate)
-    val enableAppDrawerBlur = BoolPref("pref_enableAppDrawerBlur", false, recreate)
+    val enableAppDrawerBlur = BoolPref("pref_enableAppDrawerBlur", true, recreate)
     val appDrawerBlur = IntPref("pref_appDrawerBlur", 25)
     val coloredBackgroundLightness = FloatPref("pref_coloredBackgroundLightness", 0.9F, recreate)
     val feedProvider = StringPref("pref_feedProvider", "")
@@ -121,12 +121,13 @@ class PreferenceManager private constructor(private val context: Context) :
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", false)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25)
 
-    val enableRecentsBlur = BoolPref("pref_enableRecentsBlur", false)
+    val enableRecentsBlur = BoolPref("pref_enableRecentsBlur", true)
     val recentsBlur = IntPref("pref_recentsBlur", 25)
 
     val drawerListOrder = StringPref("pref_drawerListOrder", "", reloadGrid)
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
+    val hideLauncherIconInDrawer = BoolPref("pref_hideLauncherIconInDrawer", true, reloadGrid)
 
     val recentsActionScreenshot = BoolPref("pref_recentsActionScreenshot", !isOnePlusStock)
     val recentsActionShare = BoolPref("pref_recentsActionShare", isOnePlusStock)

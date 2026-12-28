@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayoutLazyColumn
 import app.lawnchair.ui.preferences.components.layout.preferenceGroupItems
@@ -39,6 +40,7 @@ fun Acknowledgements(
     PreferenceLayoutLazyColumn(
         label = stringResource(id = R.string.acknowledgements),
         modifier = modifier,
+        backArrowVisible = !LocalIsExpandedScreen.current,
     ) {
         preferenceGroupItems(ossLibraries, isFirstChild = true) { _, library ->
             OssLibraryItem(

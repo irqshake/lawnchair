@@ -39,6 +39,11 @@ fun ExperimentalFeaturesPreferences(
     ) {
         PreferenceGroup {
             SwitchPreference(
+                adapter = prefs.hideLauncherIconInDrawer.getAdapter(),
+                label = stringResource(id = R.string.hide_launcher_icon_in_drawer_label),
+                description = stringResource(id = R.string.hide_launcher_icon_in_drawer_description),
+            )
+            SwitchPreference(
                 adapter = prefs.enableGnc.getAdapter(),
                 label = stringResource(id = R.string.gesturenavcontract_label),
                 description = stringResource(id = R.string.gesturenavcontract_description),

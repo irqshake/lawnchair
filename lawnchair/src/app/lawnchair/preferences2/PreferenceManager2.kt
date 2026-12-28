@@ -517,7 +517,7 @@ class PreferenceManager2 private constructor(private val context: Context) :
 
     val appOpeningAnimation = preference(
         key = stringPreferencesKey(name = "app_opening_animation"),
-        defaultValue = AppOpeningAnimation.DEFAULT,
+        defaultValue = AppOpeningAnimation.BLOOM,
         parse = { AppOpeningAnimation.fromValue(it) },
         save = { it.value },
     )

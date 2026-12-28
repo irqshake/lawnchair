@@ -55,8 +55,6 @@
         <item>com.google.android.launcher/.StubApp</item>
         <!-- Action Services -->
         <item>com.google.android.as/com.google.android.apps.miphone.aiai.allapps.main.MainDummyActivity</item>
-        <!-- Lawnchair -->
-        <item>@string/launcher_component</item>
     </string-array>
 
     <dimen name="page_indicator_dot_size_v2">6dp</dimen>
@@ -97,7 +95,7 @@
     <string name="config_default_web_suggestion_provider" translatable="false">google</string>
 
     <!-- which overlay to use by default -->
-    <string name="config_default_overlay" translatable="false">default</string>
+    <string name="config_default_overlay" translatable="false">ripple</string>
 
 
     <!-- swipe gesture key -->
@@ -119,7 +117,7 @@
     <bool name="config_default_show_status_bar">true</bool>
     <bool name="config_default_remember_position">false</bool>
     <bool name="config_default_dynamic_hide_status_bar_clock">false</bool>
-    <bool name="config_default_search_bar_background">true</bool>
+    <bool name="config_default_search_bar_background">false</bool>
     <bool name="config_default_transparent_search_pill">false</bool>
     <bool name="config_default_show_scrollbar">true</bool>
     <bool name="config_default_show_top_shadow">true</bool>

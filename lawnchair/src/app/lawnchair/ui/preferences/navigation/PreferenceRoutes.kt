@@ -60,9 +60,6 @@ data object Gestures : PreferenceRootRoute
 data object Smartspace : PreferenceRootRoute
 
 @Serializable
-data object About : PreferenceRootRoute
-
-@Serializable
 data object ExperimentalFeatures : PreferenceRootRoute
 
 @Serializable
@@ -117,9 +114,9 @@ data object SmartspaceWidget : PreferenceRoute
 @Serializable
 data object GesturesPickApp : PreferenceRoute
 
-// About section routes
+// Acknowledgements section route
 @Serializable
-data object AboutLicenses : PreferenceRoute
+data object AboutLicenses : PreferenceRootRoute
 
 // Data/Action oriented routes (might be used across sections or are specific actions)
 // These are intentionally not prefixed as per your instruction,

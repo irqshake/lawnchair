@@ -60,6 +60,9 @@ data object Gestures : PreferenceRootRoute
 data object Smartspace : PreferenceRootRoute
 
 @Serializable
+data object ClockFace : PreferenceRootRoute
+
+@Serializable
 data object ExperimentalFeatures : PreferenceRootRoute
 
 @Serializable

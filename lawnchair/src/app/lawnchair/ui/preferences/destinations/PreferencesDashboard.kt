@@ -58,6 +58,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.navigation.AboutLicenses
 import app.lawnchair.ui.preferences.navigation.AppDrawer
+import app.lawnchair.ui.preferences.navigation.ClockFace
 import app.lawnchair.ui.preferences.navigation.CreateBackup
 import app.lawnchair.ui.preferences.navigation.DebugMenu
 import app.lawnchair.ui.preferences.navigation.Dock
@@ -127,6 +128,14 @@ fun PreferencesDashboard(
                 iconResource = R.drawable.ic_smartspace,
                 onNavigate = { onNavigate(Smartspace) },
                 isSelected = currentRoute is Smartspace,
+            )
+
+            PreferenceCategory(
+                label = stringResource(id = R.string.clock_face_title),
+                description = stringResource(R.string.clock_face_description),
+                iconResource = R.drawable.ic_clock_face,
+                onNavigate = { onNavigate(ClockFace) },
+                isSelected = currentRoute is ClockFace,
             )
 
             PreferenceCategory(

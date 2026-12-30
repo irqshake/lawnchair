@@ -168,6 +168,16 @@
     -->
     <string name="settings">Settings</string>
 
+    <string name="clock_face_plugin_label">Stoke Clock Faces</string>
+    <string name="clock_face_title">Lockscreen clock</string>
+    <string name="clock_face_face_label">Clock face</string>
+    <string name="clock_face_description">Clock face shown on the lock screen and always-on display</string>
+    <string name="clock_face_face_stacked">Stacked</string>
+    <string name="clock_face_face_inline">Modern</string>
+    <string name="clock_face_face_serif">Classic serif</string>
+    <string name="clock_face_face_outline">Thin</string>
+    <string name="clock_face_face_analog">Analog</string>
+
     <string name="general_label">General</string>
     <string name="general_description">Colors, icon packs, notification dots</string>
 

@@ -59,3 +59,15 @@
 
 # TODO: Remove this after the change in https://github.com/ChickenHook/RestrictionBypass/pull/9 has been released.
 -keep class org.chickenhook.restrictionbypass.** { *; }
+
+# Motorola lockscreen clock-face plugin. SystemUI loads these classes reflectively from our APK
+# and checks the exact SDK/prototype binary names and runtime annotations.
+-keep class com.motorola.plugin.sdk.** { *; }
+-keep interface com.motorola.plugin.sdk.** { *; }
+-keep class com.motorola.plugins.** { *; }
+-keep interface com.motorola.plugins.** { *; }
+-keep class app.lawnchair.clockface.** { *; }
+-keepclasseswithmembers class app.lawnchair.clockface.** {
+    public <init>(...);
+}
+-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod

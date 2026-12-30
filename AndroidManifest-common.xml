@@ -145,6 +145,28 @@
             android:authorities="${applicationId}.grid_control"
             android:exported="true" />
 
+        <!-- Motorola lockscreen clock-face plugin and its settings channel. -->
+        <service
+            android:name="app.lawnchair.clockface.plugin.ClockFacePluginService"
+            android:process=":clockplug"
+            android:exported="true"
+            android:directBootAware="true"
+            android:permission="com.motorola.myscreen.permission.ACCESS_MYSCREEN">
+            <intent-filter>
+                <action android:name="com.motorola.plugin.action.PLUGIN_DISCOVERY" />
+            </intent-filter>
+            <meta-data
+                android:name="com.motorola.plugin.provider"
+                android:resource="@xml/lock_screen_plugins" />
+        </service>
+
+        <provider
+            android:name="app.lawnchair.clockface.ClockFaceSelectionProvider"
+            android:authorities="${applicationId}.clockface"
+            android:process=":clockplug"
+            android:exported="true"
+            android:directBootAware="true" />
+
         <!--
         The settings activity. To extend point settings_fragment_name to appropriate fragment class
         -->

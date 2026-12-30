@@ -19,8 +19,12 @@ import static com.android.launcher3.LauncherPrefs.THEMED_ICONS;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.launcher3.util.Themes.isThemedIconEnabled;
 
+import android.content.ComponentName;
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -32,14 +36,23 @@ import android.os.IBinder;
 import android.os.IBinder.DeathRecipient;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.Process;
+import android.provider.Settings;
 import android.util.ArrayMap;
 import android.util.Log;
 import android.util.Pair;
 
+import app.lawnchair.preferences.PreferenceManager;
+
 import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.InvariantDeviceProfile.GridOption;
+import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.util.Executors;
+import com.android.launcher3.views.OptionsPopupView;
+
+import java.util.List;
 
 /**
  * Exposes various launcher grid options and allows the caller to change them.
@@ -69,13 +82,25 @@ public class GridCustomizationsProvider extends ContentProvider {
 
     private static final String KEY_LIST_OPTIONS = "/list_options";
     private static final String KEY_DEFAULT_GRID = "/default_grid";
+    private static final String KEY_RELOAD_ICON = "/reload_icon";
 
     private static final String METHOD_GET_PREVIEW = "get_preview";
+    private static final String METHOD_GET_HOME_SCREEN_ROWS_COLUMNS = "get_home_screen_rows_columns";
+    private static final String METHOD_START_SETTINGS = "start_settings";
+    private static final String METHOD_OPEN_WIDGETS = "open_widgets";
+    private static final String METHOD_SCROLL_LEFT = "launcher_scroll_left";
+    private static final String METHOD_SCROLL_RIGHT = "launcher_scroll_right";
 
     private static final String GET_ICON_THEMED = "/get_icon_themed";
     private static final String SET_ICON_THEMED = "/set_icon_themed";
     private static final String ICON_THEMED = "/icon_themed";
     private static final String BOOLEAN_VALUE = "boolean_value";
+
+    private static final String PREF_ICON_PACK_PACKAGE = "pref_iconPackPackage";
+    private static final String SECURE_PREF_ICON_PACK = "pref_icon_pack";
+    private static final String SYSTEM_ICON_PACK = "system";
+    private static final String MOTO_PERSONALIZE_PACKAGE = "com.motorola.personalize";
+    private static final String WIDGET_PICKER_ACTIVITY = "com.android.launcher3.WidgetPickerActivity";
 
     private static final String KEY_SURFACE_PACKAGE = "surface_package";
     private static final String KEY_CALLBACK = "callback";
@@ -89,8 +114,20 @@ public class GridCustomizationsProvider extends ContentProvider {
     private final ArrayMap<Pair<IBinder, Integer>, PreviewLifecycleObserver> mActivePreviews =
             new ArrayMap<>();
 
+    private SharedPreferences.OnSharedPreferenceChangeListener mIconPackPrefsListener;
+
     @Override
     public boolean onCreate() {
+        Context context = getContext();
+        if (context != null) {
+            mIconPackPrefsListener = (sharedPreferences, key) -> {
+                if (PREF_ICON_PACK_PACKAGE.equals(key)) {
+                    syncIconPackToSecure(sharedPreferences.getString(key, ""));
+                }
+            };
+            LauncherPrefs.getPrefs(context)
+                    .registerOnSharedPreferenceChangeListener(mIconPackPrefsListener);
+        }
         return true;
     }
 
@@ -143,26 +180,27 @@ public class GridCustomizationsProvider extends ContentProvider {
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
         switch (uri.getPath()) {
             case KEY_DEFAULT_GRID: {
-                String gridName = values.getAsString(KEY_NAME);
-                InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(getContext());
-                // Verify that this is a valid grid option
-                GridOption match = null;
-                for (GridOption option : InvariantDeviceProfile.parseAllGridOptions(getContext())) {
-                    if (option.name.equals(gridName)) {
-                        match = option;
-                        break;
-                    }
-                }
-                if (match == null) {
+                if (values == null) {
                     return 0;
                 }
-
+                String gridName = resolveGridName(values.getAsString(KEY_NAME));
+                if (gridName == null) {
+                    return 0;
+                }
+                InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(getContext());
                 idp.setCurrentGrid(getContext(), gridName);
                 getContext().getContentResolver().notifyChange(uri, null);
                 return 1;
             }
+            case KEY_RELOAD_ICON: {
+                syncIconPackFromSecure();
+                return 1;
+            }
             case ICON_THEMED:
             case SET_ICON_THEMED: {
+                if (values == null) {
+                    return 0;
+                }
                 LauncherPrefs.get(getContext())
                         .put(THEMED_ICONS, values.getAsBoolean(BOOLEAN_VALUE));
                 getContext().getContentResolver().notifyChange(uri, null);
@@ -175,22 +213,201 @@ public class GridCustomizationsProvider extends ContentProvider {
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
-        if (getContext().checkPermission("android.permission.BIND_WALLPAPER",
-                Binder.getCallingPid(), Binder.getCallingUid())
-                != PackageManager.PERMISSION_GRANTED) {
+        if (!isCallerAllowed()) {
             return null;
         }
 
-        if (!METHOD_GET_PREVIEW.equals(method)) {
+        switch (method) {
+            case METHOD_GET_HOME_SCREEN_ROWS_COLUMNS:
+                return getHomeScreenRowsColumns();
+            case METHOD_GET_PREVIEW:
+                return getPreview(extras);
+            case METHOD_START_SETTINGS:
+                startSettings();
+                return Bundle.EMPTY;
+            case METHOD_OPEN_WIDGETS:
+                openWidgets();
+                return Bundle.EMPTY;
+            case METHOD_SCROLL_LEFT:
+                scrollWorkspace(true);
+                return Bundle.EMPTY;
+            case METHOD_SCROLL_RIGHT:
+                scrollWorkspace(false);
+                return Bundle.EMPTY;
+            default:
+                return null;
+        }
+    }
+
+    private boolean isCallerAllowed() {
+        Context context = getContext();
+        if (context == null) {
+            return false;
+        }
+        int callingUid = Binder.getCallingUid();
+        if (callingUid == Process.myUid()) {
+            return true;
+        }
+        if (context.checkPermission(android.Manifest.permission.BIND_WALLPAPER,
+                Binder.getCallingPid(), callingUid) == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        String[] packages = context.getPackageManager().getPackagesForUid(callingUid);
+        if (packages == null) {
+            return false;
+        }
+        String ownPackage = context.getPackageName();
+        for (String packageName : packages) {
+            if (MOTO_PERSONALIZE_PACKAGE.equals(packageName)
+                    || "com.android.launcher3".equals(packageName)
+                    || ownPackage.equals(packageName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Bundle getHomeScreenRowsColumns() {
+        InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(getContext());
+        Bundle result = new Bundle();
+        result.putInt("columns", idp.numColumns);
+        result.putInt("rows", idp.numRows);
+        result.putBoolean("readonly", false);
+        return result;
+    }
+
+    /**
+     * Resolves a grid name from either Lawnchair's COLS_by_ROWS format or Motorola Personalize's
+     * ROWS_by_COLS format.
+     */
+    private String resolveGridName(String requestedName) {
+        if (requestedName == null) {
             return null;
         }
-        return getPreview(extras);
+        List<GridOption> options = InvariantDeviceProfile.parseAllGridOptions(getContext());
+        for (GridOption option : options) {
+            if (option.name.equals(requestedName)) {
+                return option.name;
+            }
+        }
+        int infix = requestedName.indexOf("_by_");
+        if (infix > 0 && infix + 4 < requestedName.length()) {
+            String swapped = requestedName.substring(infix + 4) + "_by_"
+                    + requestedName.substring(0, infix);
+            for (GridOption option : options) {
+                if (option.name.equals(swapped)) {
+                    return option.name;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void syncIconPackFromSecure() {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        String secureValue = Settings.Secure.getString(
+                context.getContentResolver(), SECURE_PREF_ICON_PACK);
+        String iconPack = (secureValue == null || secureValue.isEmpty()
+                || SYSTEM_ICON_PACK.equals(secureValue)) ? "" : secureValue;
+        PreferenceManager preferenceManager = PreferenceManager.getInstance(context);
+        if (!iconPack.equals(preferenceManager.getIconPackPackage().get())) {
+            preferenceManager.getIconPackPackage().set(iconPack);
+        }
+    }
+
+    private void syncIconPackToSecure(String iconPack) {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        String secureValue = (iconPack == null || iconPack.isEmpty())
+                ? SYSTEM_ICON_PACK : iconPack;
+        try {
+            String current = Settings.Secure.getString(
+                    context.getContentResolver(), SECURE_PREF_ICON_PACK);
+            if (!secureValue.equals(current)) {
+                Settings.Secure.putString(
+                        context.getContentResolver(), SECURE_PREF_ICON_PACK, secureValue);
+            }
+        } catch (SecurityException e) {
+            Log.w(TAG, "Unable to sync icon pack to secure settings", e);
+        }
+    }
+
+    private void startSettings() {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                .setPackage(context.getPackageName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to start launcher settings", e);
+        }
+    }
+
+    private void openWidgets() {
+        Executors.MAIN_EXECUTOR.execute(() -> {
+            Context context = getContext();
+            if (context == null) {
+                return;
+            }
+            LauncherAppState appState = LauncherAppState.getInstanceNoCreate();
+            Launcher launcher = appState == null ? null : appState.getLauncher();
+            if (launcher != null) {
+                OptionsPopupView.openWidgets(launcher);
+                return;
+            }
+            Intent intent = new Intent(Intent.ACTION_PICK)
+                    .setComponent(new ComponentName(
+                            context.getPackageName(), WIDGET_PICKER_ACTIVITY))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(intent);
+            } catch (Exception e) {
+                Log.e(TAG, "Unable to open widget picker", e);
+            }
+        });
+    }
+
+    private void scrollWorkspace(boolean left) {
+        Executors.MAIN_EXECUTOR.execute(() -> {
+            LauncherAppState appState = LauncherAppState.getInstanceNoCreate();
+            Launcher launcher = appState == null ? null : appState.getLauncher();
+            if (launcher == null || launcher.getWorkspace() == null) {
+                return;
+            }
+            if (left) {
+                launcher.getWorkspace().scrollLeft();
+            } else {
+                launcher.getWorkspace().scrollRight();
+            }
+        });
     }
 
     private synchronized Bundle getPreview(Bundle request) {
         PreviewLifecycleObserver observer = null;
         try {
-            PreviewSurfaceRenderer renderer = new PreviewSurfaceRenderer(getContext(), request);
+            Bundle requestCopy = new Bundle();
+            if (request != null) {
+                requestCopy.putAll(request);
+            }
+            String gridName = requestCopy.getString(KEY_NAME);
+            if (gridName != null) {
+                String resolvedGridName = resolveGridName(gridName);
+                if (resolvedGridName != null) {
+                    requestCopy.putString(KEY_NAME, resolvedGridName);
+                } else {
+                    requestCopy.remove(KEY_NAME);
+                }
+            }
+            PreviewSurfaceRenderer renderer = new PreviewSurfaceRenderer(getContext(), requestCopy);
 
             observer = new PreviewLifecycleObserver(renderer);
             // Destroy previous

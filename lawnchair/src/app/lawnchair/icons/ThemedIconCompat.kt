@@ -9,6 +9,7 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.Drawable
 import android.util.Log
+import com.android.launcher3.icons.ThemedIconDrawable
 import java.io.IOException
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -27,6 +28,60 @@ object ThemedIconCompat {
         ) ?: return null
 
         return drawable
+    }
+
+    fun getThemeData(
+        context: Context,
+        componentName: ComponentName,
+    ): ThemedIconDrawable.ThemeData? {
+        val activityInfo = resolveActivityInfo(context, componentName) ?: return null
+        val iconResource = activityInfo.icon.takeIf { it != 0 }
+            ?: activityInfo.applicationInfo.icon
+        if (iconResource == 0) return null
+
+        val resources = try {
+            context.packageManager.getResourcesForApplication(activityInfo.packageName)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.e(TAG, e.toString())
+            return null
+        }
+
+        var xmlParser: XmlResourceParser? = null
+        try {
+            xmlParser = resources.getXml(iconResource)
+            val outerDepth = xmlParser.depth
+            while (xmlParser.next() != XmlPullParser.END_DOCUMENT) {
+                if (xmlParser.eventType == XmlPullParser.END_TAG && xmlParser.depth <= outerDepth) {
+                    break
+                }
+                if (xmlParser.eventType != XmlPullParser.START_TAG || xmlParser.name != "monochrome") {
+                    continue
+                }
+                val drawableResource = xmlParser.getAttributeResourceValue(
+                    "http://schemas.android.com/apk/res/android",
+                    "drawable",
+                    0,
+                )
+                if (drawableResource != 0) {
+                    return ThemedIconDrawable.ThemeData(
+                        resources,
+                        activityInfo.packageName,
+                        drawableResource,
+                    )
+                }
+                return null
+            }
+        } catch (e: Resources.NotFoundException) {
+            Log.e(TAG, e.toString())
+        } catch (e: IOException) {
+            Log.e(TAG, e.toString())
+        } catch (e: XmlPullParserException) {
+            Log.e(TAG, e.toString())
+        } finally {
+            xmlParser?.close()
+        }
+
+        return null
     }
 
     private fun resolveActivityInfo(context: Context, componentName: ComponentName): ActivityInfo? {

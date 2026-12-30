@@ -81,6 +81,7 @@ class LawnchairIconProvider @JvmOverloads constructor(
 
     private var themeMapName: String = ""
     private var _themeMap: Map<ComponentName, ThemedIconDrawable.ThemeData>? = null
+    private val nativeThemeDataCache = HashMap<ComponentName, ThemedIconDrawable.ThemeData?>()
 
     val themeMap: Map<ComponentName, ThemedIconDrawable.ThemeData>
         get() {
@@ -107,7 +108,7 @@ class LawnchairIconProvider @JvmOverloads constructor(
     }
 
     override fun setIconThemeSupported(isSupported: Boolean) {
-        _themeMap = if (isSupported && isOlderLawniconsInstalled) null else DISABLED_MAP
+        _themeMap = if (isSupported) null else DISABLED_MAP
     }
 
     private fun resolveIconEntry(componentName: ComponentName, user: UserHandle): IconEntry? {
@@ -228,7 +229,19 @@ class LawnchairIconProvider @JvmOverloads constructor(
         if (td != null) {
             return td
         }
-        return themeMap[componentName] ?: themeMap[ComponentName(componentName.packageName, "")]
+        val mapped = themeMap[componentName] ?: themeMap[ComponentName(componentName.packageName, "")]
+        if (mapped != null) {
+            return mapped
+        }
+        if (!context.isThemedIconsEnabled()) {
+            return null
+        }
+        if (nativeThemeDataCache.containsKey(componentName)) {
+            return nativeThemeDataCache[componentName]
+        }
+        val nativeThemeData = ThemedIconCompat.getThemeData(context, componentName)
+        nativeThemeDataCache[componentName] = nativeThemeData
+        return nativeThemeData
     }
 
     override fun getIcon(info: ActivityInfo?): Drawable {

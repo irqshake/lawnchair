@@ -7,9 +7,13 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.FrameLayout;
 
 import app.lawnchair.clockface.ClockFaceContract;
 
@@ -18,12 +22,19 @@ import com.motorola.plugin.sdk.channel.IRemoteChannel;
 import com.motorola.plugins.LockScreenClockFacePlugin;
 import com.motorola.plugins.ext.BaseViewTypePlugin;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
 /**
  * Clock-face implementation loaded into SystemUI's process by Motorola's plugin framework.
  * Keep this class and its runtime dependencies free of launcher/Compose/DataStore classes.
  */
 @Requires(target = LockScreenClockFacePlugin.class, version = LockScreenClockFacePlugin.VERSION)
 public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClockFacePlugin {
+    private static final String TAG = "ClockFacePlugin";
+    private static final int[] HOST_ATTACH_RETRY_DELAYS_MS = {0, 100, 300, 700, 1500, 3000, 5000};
+
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
     private LockScreenClockFaceCallback mCallback;
     private ClockFaceView mView;
     private ContentObserverHandle mObserver;
@@ -43,6 +54,11 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
         mFace = queryFace();
         ClockFaceView view = new ClockFaceView(getContext(), mFace);
         view.setClockStyle(mStyle);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.CENTER_HORIZONTAL;
+        view.setLayoutParams(params);
         mView = view;
         registerObserver();
         return view;
@@ -56,6 +72,7 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
         }
         registerObserver();
         dispatchAttributes();
+        requestHostAttachRefresh(view);
     }
 
     @Override
@@ -84,6 +101,86 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
         super.onPluginShown();
         registerObserver();
         refreshFaceFromProvider();
+        View view = mView;
+        if (view != null) {
+            requestHostAttachRefresh(view);
+        }
+    }
+
+    /**
+     * SystemUI keeps a single connection listener on MotoClockFaceProvider, shared with its clock
+     * repository. If the repository registers after the keyguard controller did, the controller
+     * can miss the plugin-connected callback and keep showing the stock clock. Once the plugin is
+     * connected, nudge the controller through the provider's existing keyguard listener so it
+     * attaches the Moto clock container containing our view.
+     */
+    private void requestHostAttachRefresh(final View target) {
+        for (int delay : HOST_ATTACH_RETRY_DELAYS_MS) {
+            mHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (mView == null || mView != target) {
+                        return;
+                    }
+                    if (isHostContainerAttached(target)) {
+                        return;
+                    }
+                    tryForceHostClockRefresh();
+                }
+            }, delay);
+        }
+    }
+
+    private static boolean isHostContainerAttached(View target) {
+        ViewParent container = target.getParent();
+        return container instanceof View && ((View) container).getParent() != null;
+    }
+
+    private void tryForceHostClockRefresh() {
+        Object callback = mCallback;
+        if (callback == null) {
+            return;
+        }
+        try {
+            Object wrapper = readField(callback, "this$0");
+            if (wrapper == null) {
+                return;
+            }
+            Object provider = readField(wrapper, "clockFaceCallback");
+            if (provider == null) {
+                return;
+            }
+            Object connected = readField(provider, "pluginConnected");
+            if (!Boolean.TRUE.equals(connected)) {
+                return;
+            }
+            Object listener = readField(provider, "listener");
+            if (listener == null) {
+                return;
+            }
+            Method method = listener.getClass().getMethod(
+                    "onClockFaceConnectionChanged", boolean.class);
+            method.invoke(listener, Boolean.TRUE);
+            Log.d(TAG, "Requested host keyguard clock refresh");
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to request host keyguard clock refresh", t);
+        }
+    }
+
+    private static Object readField(Object target, String name) {
+        Class<?> type = target.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException e) {
+                type = type.getSuperclass();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
     }
 
     @Override

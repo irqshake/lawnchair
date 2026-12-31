@@ -1,6 +1,7 @@
 package app.lawnchair.clockface.plugin;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -156,8 +157,8 @@ public class ClockFaceView extends LinearLayout {
 
         switch (mConfig.face) {
             case ClockFaceContract.FACE_INLINE:
-                addTimeView("h:mm", "HH:mm", 82, robotoFlex(300, 100, false));
                 addDateView(16, 0.02f);
+                addTimeView("h:mm", "HH:mm", 82, robotoFlex(300, 100, false));
                 break;
             case ClockFaceContract.FACE_SERIF:
                 addDateView(15, 0.12f);
@@ -165,8 +166,8 @@ public class ClockFaceView extends LinearLayout {
                         Typeface.NORMAL));
                 break;
             case ClockFaceContract.FACE_OUTLINE:
-                addTimeView("h:mm", "HH:mm", 86, robotoFlex(100, 100, false));
                 addDateView(15, 0.08f);
+                addTimeView("h:mm", "HH:mm", 86, robotoFlex(100, 100, false));
                 break;
             case ClockFaceContract.FACE_ANALOG:
                 mAnalogView = new AnalogClockView(getContext());
@@ -178,8 +179,8 @@ public class ClockFaceView extends LinearLayout {
                 break;
             case ClockFaceContract.FACE_STACKED:
             default:
-                addTimeView("hh\nmm", "HH\nmm", 92, robotoFlex(300, 100, false));
                 addDateView(16, 0.04f);
+                addTimeView("hh\nmm", "HH\nmm", 92, robotoFlex(300, 100, false));
                 break;
         }
         applyFont();
@@ -219,7 +220,11 @@ public class ClockFaceView extends LinearLayout {
         date.setSingleLine(true);
         LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
-        params.topMargin = dp(10);
+        if (getChildCount() == 0) {
+            params.bottomMargin = dp(10);
+        } else {
+            params.topMargin = dp(10);
+        }
         date.setLayoutParams(params);
         date.setText(formatDate());
         addView(date);
@@ -237,6 +242,7 @@ public class ClockFaceView extends LinearLayout {
         mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mBaseTimeTextSizeSp);
         mTimeView.setTextScaleX(1f);
         mTimeView.setLetterSpacing(mTimeLetterSpacing);
+        mTimeView.setCustomColon(false);
         Typeface typeface = resolveTypeface(mConfig.font, mDefaultTimeTypeface);
         if (typeface != null) {
             mTimeView.setTypeface(typeface);
@@ -266,6 +272,7 @@ public class ClockFaceView extends LinearLayout {
         mTimeView.setTypeface(typeface);
         mTimeView.setTextScaleX(scaleX);
         mTimeView.setLetterSpacing(0f);
+        mTimeView.setCustomColon(true);
 
         boolean stacked = ClockFaceContract.FACE_STACKED.equals(mConfig.face);
         double factor = variable
@@ -540,9 +547,63 @@ public class ClockFaceView extends LinearLayout {
         private int mGradientStart = Color.WHITE;
         private int mGradientEnd = Color.WHITE;
         private int mGradientAngle = 90;
+        private boolean mCustomColon;
+        private final Rect mGlyphBounds = new Rect();
 
         ClockTimeView(Context context) {
             super(context);
+        }
+
+        void setCustomColon(boolean enabled) {
+            if (mCustomColon != enabled) {
+                mCustomColon = enabled;
+                invalidate();
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (!mCustomColon) {
+                super.onDraw(canvas);
+                return;
+            }
+            CharSequence textValue = getText();
+            String text = textValue != null ? textValue.toString() : "";
+            int colon = text.indexOf(':');
+            if (colon < 0) {
+                super.onDraw(canvas);
+                return;
+            }
+            // Roboto Flex's colon glyph sits too low on the ultra-tall condensed axis.
+            // Draw the digits normally and place the colon dots symmetrically around
+            // the vertical center of the digits, like the reference clock.
+            Paint paint = getPaint();
+            String hours = text.substring(0, colon);
+            String minutes = text.substring(colon + 1);
+            float fullWidth = paint.measureText(text);
+            float hoursWidth = paint.measureText(hours);
+            float colonWidth = paint.measureText(":");
+            float availableWidth = getWidth() - getPaddingLeft() - getPaddingRight();
+            float startX = getPaddingLeft() + (availableWidth - fullWidth) / 2f;
+            float baseline = getBaseline();
+            if (baseline <= 0f) {
+                Paint.FontMetrics metrics = paint.getFontMetrics();
+                baseline = (getHeight() - (metrics.descent - metrics.ascent)) / 2f
+                        - metrics.ascent;
+            }
+            canvas.drawText(hours, startX, baseline, paint);
+            canvas.drawText(minutes, startX + hoursWidth + colonWidth, baseline, paint);
+
+            paint.getTextBounds("0", 0, 1, mGlyphBounds);
+            float digitTop = baseline + mGlyphBounds.top;
+            float digitBottom = baseline + mGlyphBounds.bottom;
+            float digitHeight = digitBottom - digitTop;
+            float centerX = startX + hoursWidth + colonWidth / 2f;
+            float centerY = (digitTop + digitBottom) / 2f;
+            float radius = digitHeight * 0.04f;
+            float offsetY = digitHeight * 0.2f;
+            canvas.drawCircle(centerX, centerY - offsetY, radius, paint);
+            canvas.drawCircle(centerX, centerY + offsetY, radius, paint);
         }
 
         void setClockAppearance(

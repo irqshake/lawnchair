@@ -12,10 +12,24 @@ import android.os.Binder;
 import android.os.Bundle;
 import android.os.Process;
 
-/** Stores the selected lockscreen clock face and exposes it to SystemUI. */
+/** Stores the lockscreen clock configuration and exposes it to SystemUI. */
 public class ClockFaceSelectionProvider extends ContentProvider {
     private static final int MATCH_SELECTION = 1;
     private static final int MATCH_SELECTION_ID = 2;
+
+    private static final String[] QUERY_COLUMNS = {
+        ClockFaceContract.COLUMN_FACE,
+        ClockFaceContract.COLUMN_COLOR,
+        ClockFaceContract.COLUMN_CUSTOM_COLOR,
+        ClockFaceContract.COLUMN_FONT,
+        ClockFaceContract.COLUMN_SCALE,
+        ClockFaceContract.COLUMN_OFFSET_X,
+        ClockFaceContract.COLUMN_OFFSET_Y,
+        ClockFaceContract.COLUMN_GRADIENT_ENABLED,
+        ClockFaceContract.COLUMN_GRADIENT_START,
+        ClockFaceContract.COLUMN_GRADIENT_END,
+        ClockFaceContract.COLUMN_GRADIENT_ANGLE,
+    };
 
     private final UriMatcher mMatcher = new UriMatcher(UriMatcher.NO_MATCH);
     private SharedPreferences mPreferences;
@@ -36,9 +50,67 @@ public class ClockFaceSelectionProvider extends ContentProvider {
     }
 
     private String getSelectedFace() {
-        String face = mPreferences.getString(ClockFaceContract.PREF_SELECTED_FACE,
-                ClockFaceContract.DEFAULT_FACE);
-        return ClockFaceContract.normalize(face);
+        return readConfig().face;
+    }
+
+    private ClockFaceConfig readConfig() {
+        String face = getStringPref(
+                ClockFaceContract.PREF_SELECTED_FACE, ClockFaceContract.DEFAULT_FACE);
+        int color = getIntPref(ClockFaceContract.PREF_COLOR, ClockFaceContract.COLOR_DEFAULT);
+        String font = getStringPref(ClockFaceContract.PREF_FONT, ClockFaceContract.FONT_DEFAULT);
+        float scale = getFloatPref(
+                ClockFaceContract.PREF_SCALE, ClockFaceContract.DEFAULT_SCALE);
+        float offsetX = getFloatPref(
+                ClockFaceContract.PREF_OFFSET_X, ClockFaceContract.DEFAULT_OFFSET);
+        float offsetY = getFloatPref(
+                ClockFaceContract.PREF_OFFSET_Y, ClockFaceContract.DEFAULT_OFFSET);
+        boolean gradientEnabled = getBooleanPref(
+                ClockFaceContract.PREF_GRADIENT_ENABLED,
+                ClockFaceContract.DEFAULT_GRADIENT_ENABLED);
+        int gradientStart = getIntPref(
+                ClockFaceContract.PREF_GRADIENT_START,
+                ClockFaceContract.DEFAULT_GRADIENT_START);
+        int gradientEnd = getIntPref(
+                ClockFaceContract.PREF_GRADIENT_END,
+                ClockFaceContract.DEFAULT_GRADIENT_END);
+        int gradientAngle = getIntPref(
+                ClockFaceContract.PREF_GRADIENT_ANGLE,
+                ClockFaceContract.DEFAULT_GRADIENT_ANGLE);
+        return new ClockFaceConfig(face, color, font, scale, offsetX, offsetY,
+                gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+    }
+
+    private String getStringPref(String key, String fallback) {
+        try {
+            String value = mPreferences.getString(key, fallback);
+            return value != null ? value : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private int getIntPref(String key, int fallback) {
+        try {
+            return mPreferences.getInt(key, fallback);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private float getFloatPref(String key, float fallback) {
+        try {
+            return mPreferences.getFloat(key, fallback);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private boolean getBooleanPref(String key, boolean fallback) {
+        try {
+            return mPreferences.getBoolean(key, fallback);
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     @Override
@@ -48,20 +120,26 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         if (match != MATCH_SELECTION && match != MATCH_SELECTION_ID) {
             return null;
         }
-        String face = getSelectedFace();
-        MatrixCursor cursor = new MatrixCursor(new String[] {
-            ClockFaceContract.COLUMN_FACE,
-            ClockFaceContract.COLUMN_COLOR,
-        });
+        ClockFaceConfig config = readConfig();
+        MatrixCursor cursor = new MatrixCursor(QUERY_COLUMNS);
         if (match == MATCH_SELECTION_ID) {
             String requested = uri.getLastPathSegment();
-            if (requested != null && !requested.equals(face)) {
+            if (requested != null && !requested.equals(config.face)) {
                 return cursor;
             }
         }
         cursor.newRow()
-                .add(ClockFaceContract.COLUMN_FACE, face)
-                .add(ClockFaceContract.COLUMN_COLOR, ClockFaceContract.colorFor(face));
+                .add(ClockFaceContract.COLUMN_FACE, config.face)
+                .add(ClockFaceContract.COLUMN_COLOR, config.getEffectiveColor())
+                .add(ClockFaceContract.COLUMN_CUSTOM_COLOR, config.color)
+                .add(ClockFaceContract.COLUMN_FONT, config.font)
+                .add(ClockFaceContract.COLUMN_SCALE, config.scale)
+                .add(ClockFaceContract.COLUMN_OFFSET_X, config.offsetX)
+                .add(ClockFaceContract.COLUMN_OFFSET_Y, config.offsetY)
+                .add(ClockFaceContract.COLUMN_GRADIENT_ENABLED, config.gradientEnabled ? 1 : 0)
+                .add(ClockFaceContract.COLUMN_GRADIENT_START, config.gradientStart)
+                .add(ClockFaceContract.COLUMN_GRADIENT_END, config.gradientEnd)
+                .add(ClockFaceContract.COLUMN_GRADIENT_ANGLE, config.gradientAngle);
         if (getContext() != null) {
             cursor.setNotificationUri(getContext().getContentResolver(), getSelectionUri());
         }
@@ -99,24 +177,109 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         if (match != MATCH_SELECTION && match != MATCH_SELECTION_ID) {
             return 0;
         }
-        return writeFace(values);
+        return writeConfig(values);
     }
 
     private boolean isWriterCaller() {
         return Binder.getCallingUid() == Process.myUid();
     }
 
-    private int writeFace(ContentValues values) {
+    private int writeConfig(ContentValues values) {
         if (values == null) {
             return 0;
         }
-        String face = values.getAsString(ClockFaceContract.COLUMN_FACE);
-        if (face == null) {
-            return 0;
+        ClockFaceConfig current = readConfig();
+        String face = current.face;
+        int color = current.color;
+        String font = current.font;
+        float scale = current.scale;
+        float offsetX = current.offsetX;
+        float offsetY = current.offsetY;
+        boolean gradientEnabled = current.gradientEnabled;
+        int gradientStart = current.gradientStart;
+        int gradientEnd = current.gradientEnd;
+        int gradientAngle = current.gradientAngle;
+
+        if (values.containsKey(ClockFaceContract.COLUMN_FACE)) {
+            face = values.getAsString(ClockFaceContract.COLUMN_FACE);
         }
-        face = ClockFaceContract.normalize(face);
-        mPreferences.edit().putString(ClockFaceContract.PREF_SELECTED_FACE, face).apply();
-        if (getContext() != null) {
+        if (values.containsKey(ClockFaceContract.COLUMN_CUSTOM_COLOR)) {
+            Integer value = values.getAsInteger(ClockFaceContract.COLUMN_CUSTOM_COLOR);
+            if (value != null) {
+                color = value;
+            }
+        } else if (values.containsKey(ClockFaceContract.COLUMN_COLOR)) {
+            Integer value = values.getAsInteger(ClockFaceContract.COLUMN_COLOR);
+            if (value != null) {
+                color = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_FONT)) {
+            font = values.getAsString(ClockFaceContract.COLUMN_FONT);
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_SCALE)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_SCALE);
+            if (value != null) {
+                scale = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_OFFSET_X)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_OFFSET_X);
+            if (value != null) {
+                offsetX = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_OFFSET_Y)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_OFFSET_Y);
+            if (value != null) {
+                offsetY = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_GRADIENT_ENABLED)) {
+            Object value = values.get(ClockFaceContract.COLUMN_GRADIENT_ENABLED);
+            if (value instanceof Boolean) {
+                gradientEnabled = (Boolean) value;
+            } else if (value instanceof Number) {
+                gradientEnabled = ((Number) value).intValue() != 0;
+            } else if (value instanceof String) {
+                String text = (String) value;
+                gradientEnabled = "1".equals(text) || "true".equalsIgnoreCase(text);
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_GRADIENT_START)) {
+            Integer value = values.getAsInteger(ClockFaceContract.COLUMN_GRADIENT_START);
+            if (value != null) {
+                gradientStart = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_GRADIENT_END)) {
+            Integer value = values.getAsInteger(ClockFaceContract.COLUMN_GRADIENT_END);
+            if (value != null) {
+                gradientEnd = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_GRADIENT_ANGLE)) {
+            Integer value = values.getAsInteger(ClockFaceContract.COLUMN_GRADIENT_ANGLE);
+            if (value != null) {
+                gradientAngle = value;
+            }
+        }
+
+        ClockFaceConfig next = new ClockFaceConfig(face, color, font, scale, offsetX, offsetY,
+                gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+        mPreferences.edit()
+                .putString(ClockFaceContract.PREF_SELECTED_FACE, next.face)
+                .putInt(ClockFaceContract.PREF_COLOR, next.color)
+                .putString(ClockFaceContract.PREF_FONT, next.font)
+                .putFloat(ClockFaceContract.PREF_SCALE, next.scale)
+                .putFloat(ClockFaceContract.PREF_OFFSET_X, next.offsetX)
+                .putFloat(ClockFaceContract.PREF_OFFSET_Y, next.offsetY)
+                .putBoolean(ClockFaceContract.PREF_GRADIENT_ENABLED, next.gradientEnabled)
+                .putInt(ClockFaceContract.PREF_GRADIENT_START, next.gradientStart)
+                .putInt(ClockFaceContract.PREF_GRADIENT_END, next.gradientEnd)
+                .putInt(ClockFaceContract.PREF_GRADIENT_ANGLE, next.gradientAngle)
+                .apply();
+        if (!next.equals(current) && getContext() != null) {
             getContext().getContentResolver().notifyChange(getSelectionUri(), null);
         }
         return 1;
@@ -128,11 +291,20 @@ public class ClockFaceSelectionProvider extends ContentProvider {
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
-        if ("get_face".equals(method)) {
+        if ("get_face".equals(method) || "get_config".equals(method)) {
+            ClockFaceConfig config = readConfig();
             Bundle result = new Bundle();
-            String face = getSelectedFace();
-            result.putString(ClockFaceContract.COLUMN_FACE, face);
-            result.putInt(ClockFaceContract.COLUMN_COLOR, ClockFaceContract.colorFor(face));
+            result.putString(ClockFaceContract.COLUMN_FACE, config.face);
+            result.putInt(ClockFaceContract.COLUMN_COLOR, config.getEffectiveColor());
+            result.putInt(ClockFaceContract.COLUMN_CUSTOM_COLOR, config.color);
+            result.putString(ClockFaceContract.COLUMN_FONT, config.font);
+            result.putFloat(ClockFaceContract.COLUMN_SCALE, config.scale);
+            result.putFloat(ClockFaceContract.COLUMN_OFFSET_X, config.offsetX);
+            result.putFloat(ClockFaceContract.COLUMN_OFFSET_Y, config.offsetY);
+            result.putBoolean(ClockFaceContract.COLUMN_GRADIENT_ENABLED, config.gradientEnabled);
+            result.putInt(ClockFaceContract.COLUMN_GRADIENT_START, config.gradientStart);
+            result.putInt(ClockFaceContract.COLUMN_GRADIENT_END, config.gradientEnd);
+            result.putInt(ClockFaceContract.COLUMN_GRADIENT_ANGLE, config.gradientAngle);
             return result;
         }
         if ("set_face".equals(method) && arg != null) {
@@ -143,7 +315,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
             }
             ContentValues values = new ContentValues();
             values.put(ClockFaceContract.COLUMN_FACE, arg);
-            int updated = writeFace(values);
+            int updated = writeConfig(values);
             Bundle result = new Bundle();
             result.putBoolean("updated", updated > 0);
             return result;

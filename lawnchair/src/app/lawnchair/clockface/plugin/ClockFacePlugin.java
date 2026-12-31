@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 
+import app.lawnchair.clockface.ClockFaceConfig;
 import app.lawnchair.clockface.ClockFaceContract;
 
 import com.motorola.plugin.sdk.annotations.Requires;
@@ -39,7 +40,7 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
     private ClockFaceView mView;
     private ContentObserverHandle mObserver;
     private int mStyle = STYLE_LOCKED_LOCK_SCREEN;
-    private String mFace = ClockFaceContract.DEFAULT_FACE;
+    private ClockFaceConfig mConfig = ClockFaceConfig.defaults();
 
     @Override
     public void onCreate(Context hostContext, Context pluginContext, IRemoteChannel channel) {
@@ -50,9 +51,10 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         if (container != null) {
             container.removeAllViews();
+            disableAncestorClipping(container, 4);
         }
-        mFace = queryFace();
-        ClockFaceView view = new ClockFaceView(getContext(), mFace);
+        mConfig = queryConfig();
+        ClockFaceView view = new ClockFaceView(getContext(), mConfig);
         view.setClockStyle(mStyle);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -68,8 +70,11 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
     public void onViewCreated(View view, Bundle savedInstanceState) {
         if (view instanceof ClockFaceView) {
             mView = (ClockFaceView) view;
+            mConfig = queryConfig();
+            mView.setConfig(mConfig);
             mView.setClockStyle(mStyle);
         }
+        disableAncestorClipping(view, 4);
         registerObserver();
         dispatchAttributes();
         requestHostAttachRefresh(view);
@@ -100,9 +105,10 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
     public void onPluginShown() {
         super.onPluginShown();
         registerObserver();
-        refreshFaceFromProvider();
+        refreshConfigFromProvider();
         View view = mView;
         if (view != null) {
+            disableAncestorClipping(view, 4);
             requestHostAttachRefresh(view);
         }
     }
@@ -122,12 +128,28 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
                     if (mView == null || mView != target) {
                         return;
                     }
+                    disableAncestorClipping(target, 4);
                     if (isHostContainerAttached(target)) {
                         return;
                     }
                     tryForceHostClockRefresh();
                 }
             }, delay);
+        }
+    }
+
+    private static void disableAncestorClipping(View view, int maxDepth) {
+        if (view == null) {
+            return;
+        }
+        ViewParent parent = view.getParent();
+        int depth = 0;
+        while (parent instanceof ViewGroup && depth < maxDepth) {
+            ViewGroup group = (ViewGroup) parent;
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
+            parent = group.getParent();
+            depth++;
         }
     }
 
@@ -234,33 +256,30 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
         }
     }
 
-    private void refreshFaceFromProvider() {
-        String face = queryFace();
-        if (!face.equals(mFace)) {
-            mFace = face;
+    private void refreshConfigFromProvider() {
+        ClockFaceConfig config = queryConfig();
+        if (!config.equals(mConfig)) {
+            mConfig = config;
             if (mView != null) {
-                mView.setFace(face);
+                mView.setConfig(config);
             }
             dispatchAttributes();
         }
     }
 
-    private String queryFace() {
+    private ClockFaceConfig queryConfig() {
         Context context = getContext();
         if (context == null) {
-            return ClockFaceContract.DEFAULT_FACE;
+            return mConfig != null ? mConfig : ClockFaceConfig.defaults();
         }
         Cursor cursor = null;
         try {
             cursor = context.getContentResolver().query(
                     selectionUri(context),
-                    new String[] { ClockFaceContract.COLUMN_FACE },
+                    null,
                     null, null, null);
             if (cursor != null && cursor.moveToFirst()) {
-                int index = cursor.getColumnIndex(ClockFaceContract.COLUMN_FACE);
-                if (index >= 0) {
-                    return ClockFaceContract.normalize(cursor.getString(index));
-                }
+                return ClockFaceConfig.fromCursor(cursor);
             }
         } catch (Exception ignored) {
         } finally {
@@ -268,7 +287,7 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
                 cursor.close();
             }
         }
-        return mFace != null ? mFace : ClockFaceContract.DEFAULT_FACE;
+        return mConfig != null ? mConfig : ClockFaceConfig.defaults();
     }
 
     private void dispatchAttributes() {
@@ -277,8 +296,8 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
             return;
         }
         Bundle attributes = new Bundle();
-        attributes.putString("clock_face_time", mFace);
-        attributes.putInt("clock_face_color", ClockFaceContract.colorFor(mFace));
+        attributes.putString("clock_face_time", mConfig.face);
+        attributes.putInt("clock_face_color", mConfig.getReportedColor());
         callback.onAttributesChanged(attributes);
     }
 
@@ -294,12 +313,12 @@ public class ClockFacePlugin extends BaseViewTypePlugin implements LockScreenClo
 
         @Override
         public void onChange(boolean selfChange) {
-            refreshFaceFromProvider();
+            refreshConfigFromProvider();
         }
 
         @Override
         public void onChange(boolean selfChange, Uri uri) {
-            refreshFaceFromProvider();
+            refreshConfigFromProvider();
         }
     }
 }

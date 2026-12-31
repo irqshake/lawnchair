@@ -2,8 +2,11 @@ package app.lawnchair.clockface.plugin;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.View;
 
@@ -15,6 +18,11 @@ final class AnalogClockView extends View {
     private final RectF mOval = new RectF();
     private final Calendar mCalendar = Calendar.getInstance();
     private int mColor = 0xFFFFFFFF;
+    private boolean mGradientEnabled;
+    private int mGradientStart = Color.WHITE;
+    private int mGradientEnd = 0xFF80D8FF;
+    private int mGradientAngle = 90;
+    private Shader mShader;
     private boolean mDimmed;
 
     private final Runnable mTicker = new Runnable() {
@@ -33,14 +41,51 @@ final class AnalogClockView extends View {
         setLayerType(LAYER_TYPE_SOFTWARE, null);
     }
 
-    void setClockColor(int color) {
-        mColor = color;
+    void setClockAppearance(
+            int solidColor, boolean gradientEnabled,
+            int gradientStart, int gradientEnd, int gradientAngle) {
+        mColor = solidColor;
+        mGradientEnabled = gradientEnabled;
+        mGradientStart = gradientStart;
+        mGradientEnd = gradientEnd;
+        mGradientAngle = gradientAngle;
+        updateShader();
         invalidate();
     }
 
     void setDimmed(boolean dimmed) {
         mDimmed = dimmed;
         invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        updateShader();
+    }
+
+    private void updateShader() {
+        if (!mGradientEnabled || getWidth() <= 0 || getHeight() <= 0) {
+            mShader = null;
+            return;
+        }
+        double radians = Math.toRadians(mGradientAngle);
+        float dx = (float) Math.cos(radians);
+        float dy = (float) Math.sin(radians);
+        float cx = getWidth() / 2f;
+        float cy = getHeight() / 2f;
+        float half = Math.abs(dx) * getWidth() / 2f + Math.abs(dy) * getHeight() / 2f;
+        if (half <= 0f) {
+            half = 1f;
+        }
+        mShader = new LinearGradient(
+                cx - dx * half,
+                cy - dy * half,
+                cx + dx * half,
+                cy + dy * half,
+                mGradientStart,
+                mGradientEnd,
+                Shader.TileMode.CLAMP);
     }
 
     @Override
@@ -66,6 +111,8 @@ final class AnalogClockView extends View {
         float radius = Math.min(width, height) / 2f - dp(6);
 
         int color = mColor;
+        boolean useGradient = mGradientEnabled && mShader != null;
+        mPaint.setShader(useGradient ? mShader : null);
         mPaint.setColor(color);
         mPaint.setAlpha(mDimmed ? 150 : 235);
 
@@ -100,13 +147,26 @@ final class AnalogClockView extends View {
         drawHand(canvas, cx, cy, radius * 0.70f, minutes / 60f * 360f - 90f);
         // Second hand.
         mPaint.setStrokeWidth(dp(2f));
-        mPaint.setColor(0xFFFFD0A0);
+        int accentSource = useGradient ? mGradientEnd : color;
+        mPaint.setShader(null);
+        mPaint.setColor(blendWithWhite(accentSource, 0.35f));
         drawHand(canvas, cx, cy, radius * 0.76f, seconds / 60f * 360f - 90f);
 
         mPaint.setStyle(Paint.Style.FILL);
+        mPaint.setShader(useGradient ? mShader : null);
         mPaint.setColor(color);
         canvas.drawCircle(cx, cy, dp(5f), mPaint);
         mPaint.setStyle(Paint.Style.STROKE);
+    }
+
+    private static int blendWithWhite(int color, float amount) {
+        int r = Color.red(color);
+        int g = Color.green(color);
+        int b = Color.blue(color);
+        r = Math.round(r + (255 - r) * amount);
+        g = Math.round(g + (255 - g) * amount);
+        b = Math.round(b + (255 - b) * amount);
+        return Color.rgb(r, g, b);
     }
 
     private void drawHand(Canvas canvas, float cx, float cy, float length, float degrees) {

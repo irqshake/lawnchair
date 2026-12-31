@@ -189,6 +189,8 @@
     <string name="clock_face_font_black">Black</string>
     <string name="clock_face_font_condensed">Condensed</string>
     <string name="clock_face_font_condensed_bold">Condensed bold</string>
+    <string name="clock_face_font_elongated">Elongated</string>
+    <string name="clock_face_font_elongation_label">Elongation</string>
     <string name="clock_face_font_serif">Serif</string>
     <string name="clock_face_font_serif_bold">Serif bold</string>
     <string name="clock_face_font_serif_italic">Serif italic</string>

@@ -10,6 +10,7 @@ public final class ClockFaceConfig {
     public final String face;
     public final int color;
     public final String font;
+    public final float fontElongation;
     public final float scale;
     public final float offsetX;
     public final float offsetY;
@@ -22,6 +23,7 @@ public final class ClockFaceConfig {
             String face,
             int color,
             String font,
+            float fontElongation,
             float scale,
             float offsetX,
             float offsetY,
@@ -32,6 +34,7 @@ public final class ClockFaceConfig {
         this.face = ClockFaceContract.normalize(face);
         this.color = ClockFaceContract.normalizeSolidColor(color);
         this.font = ClockFaceContract.normalizeFont(font);
+        this.fontElongation = ClockFaceContract.clampFontElongation(fontElongation);
         this.scale = ClockFaceContract.clampScale(scale);
         this.offsetX = ClockFaceContract.clampOffset(offsetX);
         this.offsetY = ClockFaceContract.clampOffset(offsetY);
@@ -48,6 +51,7 @@ public final class ClockFaceConfig {
                 ClockFaceContract.DEFAULT_FACE,
                 ClockFaceContract.COLOR_DEFAULT,
                 ClockFaceContract.FONT_DEFAULT,
+                ClockFaceContract.DEFAULT_FONT_ELONGATION,
                 ClockFaceContract.DEFAULT_SCALE,
                 ClockFaceContract.DEFAULT_OFFSET,
                 ClockFaceContract.DEFAULT_OFFSET,
@@ -76,6 +80,8 @@ public final class ClockFaceConfig {
                 getString(cursor, ClockFaceContract.COLUMN_FACE, ClockFaceContract.DEFAULT_FACE),
                 getInt(cursor, ClockFaceContract.COLUMN_CUSTOM_COLOR, ClockFaceContract.COLOR_DEFAULT),
                 getString(cursor, ClockFaceContract.COLUMN_FONT, ClockFaceContract.FONT_DEFAULT),
+                getFloat(cursor, ClockFaceContract.COLUMN_FONT_ELONGATION,
+                        ClockFaceContract.DEFAULT_FONT_ELONGATION),
                 getFloat(cursor, ClockFaceContract.COLUMN_SCALE, ClockFaceContract.DEFAULT_SCALE),
                 getFloat(cursor, ClockFaceContract.COLUMN_OFFSET_X,
                         ClockFaceContract.DEFAULT_OFFSET),
@@ -96,6 +102,7 @@ public final class ClockFaceConfig {
         values.put(ClockFaceContract.COLUMN_COLOR, getEffectiveColor());
         values.put(ClockFaceContract.COLUMN_CUSTOM_COLOR, color);
         values.put(ClockFaceContract.COLUMN_FONT, font);
+        values.put(ClockFaceContract.COLUMN_FONT_ELONGATION, fontElongation);
         values.put(ClockFaceContract.COLUMN_SCALE, scale);
         values.put(ClockFaceContract.COLUMN_OFFSET_X, offsetX);
         values.put(ClockFaceContract.COLUMN_OFFSET_Y, offsetY);
@@ -156,6 +163,7 @@ public final class ClockFaceConfig {
         }
         ClockFaceConfig that = (ClockFaceConfig) other;
         return color == that.color
+                && Float.compare(fontElongation, that.fontElongation) == 0
                 && Float.compare(scale, that.scale) == 0
                 && Float.compare(offsetX, that.offsetX) == 0
                 && Float.compare(offsetY, that.offsetY) == 0
@@ -169,13 +177,14 @@ public final class ClockFaceConfig {
 
     @Override
     public int hashCode() {
-        return Objects.hash(face, color, font, scale, offsetX, offsetY,
+        return Objects.hash(face, color, font, fontElongation, scale, offsetX, offsetY,
                 gradientEnabled, gradientStart, gradientEnd, gradientAngle);
     }
 
     @Override
     public String toString() {
         return "ClockFaceConfig{face=" + face + ", color=" + color + ", font=" + font
+                + ", fontElongation=" + fontElongation
                 + ", scale=" + scale + ", offsetX=" + offsetX + ", offsetY=" + offsetY
                 + ", gradientEnabled=" + gradientEnabled + ", gradientStart=" + gradientStart
                 + ", gradientEnd=" + gradientEnd + ", gradientAngle=" + gradientAngle + "}";

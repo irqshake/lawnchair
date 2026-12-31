@@ -9,6 +9,7 @@ public final class ClockFaceContract {
     public static final String COLUMN_COLOR = "color";
     public static final String COLUMN_CUSTOM_COLOR = "custom_color";
     public static final String COLUMN_FONT = "font";
+    public static final String COLUMN_FONT_ELONGATION = "font_elongation";
     public static final String COLUMN_SCALE = "scale";
     public static final String COLUMN_OFFSET_X = "offset_x";
     public static final String COLUMN_OFFSET_Y = "offset_y";
@@ -21,6 +22,7 @@ public final class ClockFaceContract {
     public static final String PREF_SELECTED_FACE = "selected_face";
     public static final String PREF_COLOR = "clock_color";
     public static final String PREF_FONT = "clock_font";
+    public static final String PREF_FONT_ELONGATION = "clock_font_elongation";
     public static final String PREF_SCALE = "clock_scale";
     public static final String PREF_OFFSET_X = "clock_offset_x";
     public static final String PREF_OFFSET_Y = "clock_offset_y";
@@ -85,6 +87,7 @@ public final class ClockFaceContract {
     public static final String FONT_BLACK = "black";
     public static final String FONT_CONDENSED = "condensed";
     public static final String FONT_CONDENSED_BOLD = "condensed_bold";
+    public static final String FONT_ELONGATED = "elongated";
     public static final String FONT_SERIF = "serif";
     public static final String FONT_SERIF_BOLD = "serif_bold";
     public static final String FONT_SERIF_ITALIC = "serif_italic";
@@ -102,6 +105,7 @@ public final class ClockFaceContract {
         FONT_BLACK,
         FONT_CONDENSED,
         FONT_CONDENSED_BOLD,
+        FONT_ELONGATED,
         FONT_SERIF,
         FONT_SERIF_BOLD,
         FONT_SERIF_ITALIC,
@@ -113,6 +117,9 @@ public final class ClockFaceContract {
     public static final float DEFAULT_SCALE = 1.0f;
     public static final float MIN_SCALE = 0.5f;
     public static final float MAX_SCALE = 2.5f;
+    public static final float DEFAULT_FONT_ELONGATION = 1.5f;
+    public static final float MIN_FONT_ELONGATION = 1.0f;
+    public static final float MAX_FONT_ELONGATION = 4.0f;
     public static final float DEFAULT_OFFSET = 0.0f;
     public static final float MIN_OFFSET = -0.5f;
     public static final float MAX_OFFSET = 0.5f;
@@ -183,7 +190,17 @@ public final class ClockFaceContract {
     }
 
     public static String normalizeFont(String fontId) {
+        if ("stretch".equals(fontId)) {
+            return FONT_ELONGATED;
+        }
         return indexOfFont(fontId) >= 0 ? fontId : FONT_DEFAULT;
+    }
+
+    public static float clampFontElongation(float elongation) {
+        if (Float.isNaN(elongation) || Float.isInfinite(elongation)) {
+            return DEFAULT_FONT_ELONGATION;
+        }
+        return Math.max(MIN_FONT_ELONGATION, Math.min(MAX_FONT_ELONGATION, elongation));
     }
 
     public static float clampScale(float scale) {

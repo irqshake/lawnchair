@@ -22,6 +22,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         ClockFaceContract.COLUMN_COLOR,
         ClockFaceContract.COLUMN_CUSTOM_COLOR,
         ClockFaceContract.COLUMN_FONT,
+        ClockFaceContract.COLUMN_FONT_ELONGATION,
         ClockFaceContract.COLUMN_SCALE,
         ClockFaceContract.COLUMN_OFFSET_X,
         ClockFaceContract.COLUMN_OFFSET_Y,
@@ -58,6 +59,9 @@ public class ClockFaceSelectionProvider extends ContentProvider {
                 ClockFaceContract.PREF_SELECTED_FACE, ClockFaceContract.DEFAULT_FACE);
         int color = getIntPref(ClockFaceContract.PREF_COLOR, ClockFaceContract.COLOR_DEFAULT);
         String font = getStringPref(ClockFaceContract.PREF_FONT, ClockFaceContract.FONT_DEFAULT);
+        float fontElongation = getFloatPref(
+                ClockFaceContract.PREF_FONT_ELONGATION,
+                ClockFaceContract.DEFAULT_FONT_ELONGATION);
         float scale = getFloatPref(
                 ClockFaceContract.PREF_SCALE, ClockFaceContract.DEFAULT_SCALE);
         float offsetX = getFloatPref(
@@ -76,7 +80,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         int gradientAngle = getIntPref(
                 ClockFaceContract.PREF_GRADIENT_ANGLE,
                 ClockFaceContract.DEFAULT_GRADIENT_ANGLE);
-        return new ClockFaceConfig(face, color, font, scale, offsetX, offsetY,
+        return new ClockFaceConfig(face, color, font, fontElongation, scale, offsetX, offsetY,
                 gradientEnabled, gradientStart, gradientEnd, gradientAngle);
     }
 
@@ -133,6 +137,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
                 .add(ClockFaceContract.COLUMN_COLOR, config.getEffectiveColor())
                 .add(ClockFaceContract.COLUMN_CUSTOM_COLOR, config.color)
                 .add(ClockFaceContract.COLUMN_FONT, config.font)
+                .add(ClockFaceContract.COLUMN_FONT_ELONGATION, config.fontElongation)
                 .add(ClockFaceContract.COLUMN_SCALE, config.scale)
                 .add(ClockFaceContract.COLUMN_OFFSET_X, config.offsetX)
                 .add(ClockFaceContract.COLUMN_OFFSET_Y, config.offsetY)
@@ -192,6 +197,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         String face = current.face;
         int color = current.color;
         String font = current.font;
+        float fontElongation = current.fontElongation;
         float scale = current.scale;
         float offsetX = current.offsetX;
         float offsetY = current.offsetY;
@@ -216,6 +222,12 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         }
         if (values.containsKey(ClockFaceContract.COLUMN_FONT)) {
             font = values.getAsString(ClockFaceContract.COLUMN_FONT);
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_FONT_ELONGATION)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_FONT_ELONGATION);
+            if (value != null) {
+                fontElongation = value;
+            }
         }
         if (values.containsKey(ClockFaceContract.COLUMN_SCALE)) {
             Float value = values.getAsFloat(ClockFaceContract.COLUMN_SCALE);
@@ -265,12 +277,13 @@ public class ClockFaceSelectionProvider extends ContentProvider {
             }
         }
 
-        ClockFaceConfig next = new ClockFaceConfig(face, color, font, scale, offsetX, offsetY,
-                gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+        ClockFaceConfig next = new ClockFaceConfig(face, color, font, fontElongation, scale,
+                offsetX, offsetY, gradientEnabled, gradientStart, gradientEnd, gradientAngle);
         mPreferences.edit()
                 .putString(ClockFaceContract.PREF_SELECTED_FACE, next.face)
                 .putInt(ClockFaceContract.PREF_COLOR, next.color)
                 .putString(ClockFaceContract.PREF_FONT, next.font)
+                .putFloat(ClockFaceContract.PREF_FONT_ELONGATION, next.fontElongation)
                 .putFloat(ClockFaceContract.PREF_SCALE, next.scale)
                 .putFloat(ClockFaceContract.PREF_OFFSET_X, next.offsetX)
                 .putFloat(ClockFaceContract.PREF_OFFSET_Y, next.offsetY)
@@ -298,6 +311,7 @@ public class ClockFaceSelectionProvider extends ContentProvider {
             result.putInt(ClockFaceContract.COLUMN_COLOR, config.getEffectiveColor());
             result.putInt(ClockFaceContract.COLUMN_CUSTOM_COLOR, config.color);
             result.putString(ClockFaceContract.COLUMN_FONT, config.font);
+            result.putFloat(ClockFaceContract.COLUMN_FONT_ELONGATION, config.fontElongation);
             result.putFloat(ClockFaceContract.COLUMN_SCALE, config.scale);
             result.putFloat(ClockFaceContract.COLUMN_OFFSET_X, config.offsetX);
             result.putFloat(ClockFaceContract.COLUMN_OFFSET_Y, config.offsetY);

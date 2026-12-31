@@ -3,6 +3,8 @@ package app.lawnchair.clockface.plugin;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.util.DisplayMetrics;
@@ -17,17 +19,27 @@ import android.widget.TextView;
 import app.lawnchair.clockface.ClockFaceConfig;
 import app.lawnchair.clockface.ClockFaceContract;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Programmatic lockscreen clock face used by the Motorola clock-face plugin. */
 public class ClockFaceView extends LinearLayout {
+    private static final String FONT_DIR = "/system/fonts/";
+    private static final String ROBOTO_FLEX_FILE = FONT_DIR + "RobotoFlex-Regular.ttf";
+    private static final String ROBOTO_FILE = FONT_DIR + "Roboto-Regular.ttf";
+    private static final Map<String, Typeface> TYPEFACE_CACHE = new HashMap<>();
+
     private ClockFaceConfig mConfig;
     private int mStyle = 2;
     private ClockTimeView mTimeView;
     private ClockDateView mDateView;
     private Typeface mDefaultTimeTypeface;
+    private float mBaseTimeTextSizeSp;
+    private float mTimeLetterSpacing;
     private AnalogClockView mAnalogView;
 
     public ClockFaceView(Context context, String face) {
@@ -35,6 +47,7 @@ public class ClockFaceView extends LinearLayout {
                 ClockFaceContract.normalize(face),
                 ClockFaceContract.COLOR_DEFAULT,
                 ClockFaceContract.FONT_DEFAULT,
+                ClockFaceContract.DEFAULT_FONT_ELONGATION,
                 ClockFaceContract.DEFAULT_SCALE,
                 ClockFaceContract.DEFAULT_OFFSET,
                 ClockFaceContract.DEFAULT_OFFSET,
@@ -83,6 +96,7 @@ public class ClockFaceView extends LinearLayout {
                 normalized,
                 mConfig.color,
                 mConfig.font,
+                mConfig.fontElongation,
                 mConfig.scale,
                 mConfig.offsetX,
                 mConfig.offsetY,
@@ -137,20 +151,21 @@ public class ClockFaceView extends LinearLayout {
         mDateView = null;
         mAnalogView = null;
         mDefaultTimeTypeface = null;
+        mBaseTimeTextSizeSp = 0f;
+        mTimeLetterSpacing = 0f;
 
         switch (mConfig.face) {
             case ClockFaceContract.FACE_INLINE:
-                addTimeView("h:mm", "HH:mm", 82,
-                        Typeface.create("sans-serif-light", Typeface.NORMAL));
+                addTimeView("h:mm", "HH:mm", 82, robotoFlex(300, 100, false));
                 addDateView(16, 0.02f);
                 break;
             case ClockFaceContract.FACE_SERIF:
                 addDateView(15, 0.12f);
-                addTimeView("h:mm", "HH:mm", 88, Typeface.create("serif", Typeface.NORMAL));
+                addTimeView("h:mm", "HH:mm", 88, systemFile("NotoSerif-Regular.ttf", "serif",
+                        Typeface.NORMAL));
                 break;
             case ClockFaceContract.FACE_OUTLINE:
-                addTimeView("h:mm", "HH:mm", 86,
-                        Typeface.create("sans-serif-thin", Typeface.NORMAL));
+                addTimeView("h:mm", "HH:mm", 86, robotoFlex(100, 100, false));
                 addDateView(15, 0.08f);
                 break;
             case ClockFaceContract.FACE_ANALOG:
@@ -163,8 +178,7 @@ public class ClockFaceView extends LinearLayout {
                 break;
             case ClockFaceContract.FACE_STACKED:
             default:
-                addTimeView("hh\nmm", "HH\nmm", 92,
-                        Typeface.create("sans-serif-light", Typeface.NORMAL));
+                addTimeView("hh\nmm", "HH\nmm", 92, robotoFlex(300, 100, false));
                 addDateView(16, 0.04f);
                 break;
         }
@@ -176,6 +190,7 @@ public class ClockFaceView extends LinearLayout {
     private void addTimeView(String format12, String format24, int sizeSp, Typeface typeface) {
         ClockTimeView clock = new ClockTimeView(getContext());
         mDefaultTimeTypeface = typeface;
+        mBaseTimeTextSizeSp = sizeSp;
         clock.setFormat12Hour(format12);
         clock.setFormat24Hour(format24);
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
@@ -185,7 +200,8 @@ public class ClockFaceView extends LinearLayout {
         clock.setFontFeatureSettings("tnum");
         clock.setLineSpacing(0f, 0.9f);
         if (ClockFaceContract.FACE_OUTLINE.equals(mConfig.face)) {
-            clock.setLetterSpacing(0.04f);
+            mTimeLetterSpacing = 0.04f;
+            clock.setLetterSpacing(mTimeLetterSpacing);
         }
         LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
@@ -214,44 +230,228 @@ public class ClockFaceView extends LinearLayout {
         if (mTimeView == null) {
             return;
         }
-        mTimeView.setTypeface(resolveTypeface(mConfig.font, mDefaultTimeTypeface));
+        if (ClockFaceContract.FONT_ELONGATED.equals(mConfig.font)) {
+            applyElongatedFont();
+            return;
+        }
+        mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mBaseTimeTextSizeSp);
+        mTimeView.setTextScaleX(1f);
+        mTimeView.setLetterSpacing(mTimeLetterSpacing);
+        Typeface typeface = resolveTypeface(mConfig.font, mDefaultTimeTypeface);
+        if (typeface != null) {
+            mTimeView.setTypeface(typeface);
+        }
+    }
+
+    /**
+     * Elongated renders with Roboto Flex's width/optical-size axes so glyphs get taller and
+     * narrower without thickening horizontal strokes. The text size then grows with elongation
+     * while being clamped to the screen width/height so every clock face stays inside its host.
+     */
+    private void applyElongatedFont() {
+        float elongation = ClockFaceContract.clampFontElongation(mConfig.fontElongation);
+        int width = Math.round(Math.max(25f, Math.min(100f, 100f / elongation)));
+        int opsz = Math.round(14f + (elongation - 1f) / 3f * 130f);
+        Typeface typeface = variableRobotoFlex(400, width, false, opsz);
+        boolean variable = typeface != null;
+        if (!variable) {
+            typeface = mDefaultTimeTypeface != null
+                    ? mDefaultTimeTypeface
+                    : robotoFlex(400, 100, false);
+        }
+        if (typeface == null) {
+            typeface = Typeface.DEFAULT;
+        }
+        float scaleX = variable ? 1f : 1f / elongation;
+        mTimeView.setTypeface(typeface);
+        mTimeView.setTextScaleX(scaleX);
+        mTimeView.setLetterSpacing(0f);
+
+        boolean stacked = ClockFaceContract.FACE_STACKED.equals(mConfig.face);
+        double factor = variable
+                ? Math.pow(elongation, 1.25) * (stacked ? 0.42 : 1.0)
+                : elongation * (stacked ? 0.42 : 1.0);
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        float scaledDensity = metrics.scaledDensity;
+        float desiredPx = (float) (mBaseTimeTextSizeSp * scaledDensity * factor);
+
+        String sample = elongatedSample(stacked);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(typeface);
+        paint.setTextScaleX(scaleX);
+        paint.setTextSize(100f);
+        float widthAt100 = paint.measureText(sample);
+        float maxWidthPx = metrics.widthPixels * (stacked ? 0.72f : 0.88f);
+        float maxSizePx = widthAt100 > 0f ? maxWidthPx / widthAt100 * 100f : desiredPx;
+        Rect glyphBounds = new Rect();
+        paint.getTextBounds(sample, 0, sample.length(), glyphBounds);
+        if (glyphBounds.height() > 0) {
+            float maxGlyphHeightPx = metrics.heightPixels * 0.42f;
+            if (stacked) {
+                maxGlyphHeightPx /= 2.05f;
+            }
+            maxSizePx = Math.min(maxSizePx,
+                    maxGlyphHeightPx / glyphBounds.height() * 100f);
+        }
+        float sizePx = Math.min(desiredPx, maxSizePx);
+        mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizePx / scaledDensity);
+    }
+
+    private String elongatedSample(boolean stacked) {
+        // Tabular digits keep every time the same width; measure the widest format
+        // (5 glyphs for 12h/24h time, 2 digits per line for stacked) so changing
+        // hours later can never push the clock outside its host.
+        return stacked ? "08" : "08:13";
     }
 
     private static Typeface resolveTypeface(String fontId, Typeface fallback) {
         switch (fontId) {
             case ClockFaceContract.FONT_THIN:
-                return Typeface.create("sans-serif-thin", Typeface.NORMAL);
+                return robotoFlex(100, 100, false);
             case ClockFaceContract.FONT_LIGHT:
-                return Typeface.create("sans-serif-light", Typeface.NORMAL);
+                return robotoFlex(300, 100, false);
             case ClockFaceContract.FONT_REGULAR:
-                return Typeface.create("sans-serif", Typeface.NORMAL);
+                return robotoFlex(400, 100, false);
             case ClockFaceContract.FONT_MEDIUM:
-                return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                return robotoFlex(500, 100, false);
             case ClockFaceContract.FONT_BOLD:
-                return Typeface.create("sans-serif", Typeface.BOLD);
+                return robotoFlex(700, 100, false);
             case ClockFaceContract.FONT_BLACK:
-                return Typeface.create("sans-serif-black", Typeface.NORMAL);
+                return robotoFlex(900, 100, false);
             case ClockFaceContract.FONT_CONDENSED:
-                return Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+                return robotoFlex(400, 75, false);
             case ClockFaceContract.FONT_CONDENSED_BOLD:
-                return Typeface.create("sans-serif-condensed", Typeface.BOLD);
+                return robotoFlex(700, 75, false);
             case ClockFaceContract.FONT_SERIF:
-                return Typeface.create("serif", Typeface.NORMAL);
+                return systemFile("NotoSerif-Regular.ttf", "serif", Typeface.NORMAL);
             case ClockFaceContract.FONT_SERIF_BOLD:
-                return Typeface.create("serif", Typeface.BOLD);
+                return systemFile("NotoSerif-Bold.ttf", "serif", Typeface.BOLD);
             case ClockFaceContract.FONT_SERIF_ITALIC:
-                return Typeface.create("serif", Typeface.ITALIC);
+                return systemFile("NotoSerif-Italic.ttf", "serif", Typeface.ITALIC);
             case ClockFaceContract.FONT_MONO:
-                return Typeface.create("monospace", Typeface.NORMAL);
+                return systemFile("DroidSansMono.ttf", "monospace", Typeface.NORMAL);
             case ClockFaceContract.FONT_CASUAL:
-                return Typeface.create("casual", Typeface.NORMAL);
+                return systemFile("ComingSoon.ttf", "casual", Typeface.NORMAL);
             case ClockFaceContract.FONT_CURSIVE:
-                return Typeface.create("cursive", Typeface.NORMAL);
+                return systemFile("DancingScript-Regular.ttf", "cursive", Typeface.NORMAL);
             case ClockFaceContract.FONT_DEFAULT:
             default:
-                return fallback != null
-                        ? fallback
-                        : Typeface.create("sans-serif-light", Typeface.NORMAL);
+                return fallback != null ? fallback : robotoFlex(300, 100, false);
+        }
+    }
+
+    private static Typeface robotoFlex(int weight, int width, boolean italic) {
+        Typeface typeface = variableRobotoFlex(weight, width, italic, 0);
+        if (typeface != null) {
+            return typeface;
+        }
+        typeface = typefaceForFamily("sans-serif", weight, italic);
+        String key = "rf:" + weight + ":" + width + ":" + (italic ? "i" : "n") + ":0";
+        cacheTypeface(key, typeface);
+        return typeface;
+    }
+
+    private static Typeface variableRobotoFlex(int weight, int width, boolean italic, int opsz) {
+        String key = "rf:" + weight + ":" + width + ":" + (italic ? "i" : "n") + ":" + opsz;
+        synchronized (TYPEFACE_CACHE) {
+            Typeface cached = TYPEFACE_CACHE.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String settings = "'wght' " + weight + ", 'wdth' " + width
+                + (italic ? ", 'slnt' -10" : "");
+        Typeface typeface = null;
+        if (opsz > 0) {
+            String sized = settings + ", 'opsz' " + opsz;
+            typeface = variableFontFile(ROBOTO_FLEX_FILE, sized);
+            if (typeface == null) {
+                typeface = variableFontFile(ROBOTO_FILE, sized);
+            }
+        }
+        if (typeface == null) {
+            typeface = variableFontFile(ROBOTO_FLEX_FILE, settings);
+        }
+        if (typeface == null) {
+            typeface = variableFontFile(ROBOTO_FILE, settings);
+        }
+        if (typeface != null) {
+            cacheTypeface(key, typeface);
+        }
+        return typeface;
+    }
+
+    private static Typeface variableFontFile(String path, String settings) {
+        File file = new File(path);
+        if (!file.isFile()) {
+            return null;
+        }
+        try {
+            return new Typeface.Builder(file)
+                    .setFontVariationSettings(settings)
+                    .build();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Typeface typefaceForFamily(String family, int weight, boolean italic) {
+        try {
+            String alias = family;
+            if ("sans-serif".equals(family)) {
+                if (weight <= 100) {
+                    alias = "sans-serif-thin";
+                } else if (weight <= 300) {
+                    alias = "sans-serif-light";
+                } else if (weight >= 500 && weight < 700) {
+                    alias = "sans-serif-medium";
+                } else if (weight >= 900) {
+                    alias = "sans-serif-black";
+                }
+            }
+            int style = italic ? Typeface.ITALIC
+                    : (weight >= 700 ? Typeface.BOLD : Typeface.NORMAL);
+            return Typeface.create(alias, style);
+        } catch (Throwable ignored) {
+            return Typeface.DEFAULT;
+        }
+    }
+
+    private static Typeface systemFile(String fileName, String fallbackFamily, int style) {
+        String key = "sys:" + fileName + ":" + style;
+        synchronized (TYPEFACE_CACHE) {
+            Typeface cached = TYPEFACE_CACHE.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        Typeface typeface = null;
+        File file = new File(FONT_DIR + fileName);
+        if (file.isFile()) {
+            try {
+                typeface = Typeface.createFromFile(file);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (typeface == null) {
+            try {
+                typeface = Typeface.create(fallbackFamily, style);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (typeface == null) {
+            return Typeface.DEFAULT;
+        }
+        cacheTypeface(key, typeface);
+        return typeface;
+    }
+
+    private static void cacheTypeface(String key, Typeface typeface) {
+        synchronized (TYPEFACE_CACHE) {
+            if (TYPEFACE_CACHE.size() >= 96) {
+                TYPEFACE_CACHE.clear();
+            }
+            TYPEFACE_CACHE.put(key, typeface);
         }
     }
 
@@ -363,6 +563,7 @@ public class ClockFaceView extends LinearLayout {
         }
 
         private void updatePaint() {
+            setTextColor(mSolidColor);
             if (mGradientEnabled) {
                 getPaint().setShader(createGradientShader(
                         getWidth(), getHeight(), mGradientStart, mGradientEnd, mGradientAngle));
@@ -403,6 +604,7 @@ public class ClockFaceView extends LinearLayout {
         }
 
         private void updatePaint() {
+            setTextColor(mSolidColor);
             if (mGradientEnabled) {
                 getPaint().setShader(createGradientShader(
                         getWidth(), getHeight(), mGradientStart, mGradientEnd, mGradientAngle));

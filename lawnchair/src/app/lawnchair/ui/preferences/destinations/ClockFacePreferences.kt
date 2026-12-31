@@ -101,6 +101,7 @@ private data class ClockFaceSettings(
     val face: String = ClockFaceContract.DEFAULT_FACE,
     val color: Int = ClockFaceContract.COLOR_DEFAULT,
     val font: String = ClockFaceContract.FONT_DEFAULT,
+    val fontElongation: Float = ClockFaceContract.DEFAULT_FONT_ELONGATION,
     val scale: Float = ClockFaceContract.DEFAULT_SCALE,
     val offsetX: Float = ClockFaceContract.DEFAULT_OFFSET,
     val offsetY: Float = ClockFaceContract.DEFAULT_OFFSET,
@@ -113,6 +114,7 @@ private data class ClockFaceSettings(
         face,
         color,
         font,
+        fontElongation,
         scale,
         offsetX,
         offsetY,
@@ -165,6 +167,7 @@ fun ClockFacePreferences() {
         ClockFaceContract.FONT_BLACK to R.string.clock_face_font_black,
         ClockFaceContract.FONT_CONDENSED to R.string.clock_face_font_condensed,
         ClockFaceContract.FONT_CONDENSED_BOLD to R.string.clock_face_font_condensed_bold,
+        ClockFaceContract.FONT_ELONGATED to R.string.clock_face_font_elongated,
         ClockFaceContract.FONT_SERIF to R.string.clock_face_font_serif,
         ClockFaceContract.FONT_SERIF_BOLD to R.string.clock_face_font_serif_bold,
         ClockFaceContract.FONT_SERIF_ITALIC to R.string.clock_face_font_serif_italic,
@@ -209,6 +212,18 @@ fun ClockFacePreferences() {
                 },
                 label = stringResource(id = R.string.clock_face_font_label),
             )
+            if (settings.font == ClockFaceContract.FONT_ELONGATED) {
+                ClockSliderPreference(
+                    label = stringResource(id = R.string.clock_face_font_elongation_label),
+                    value = settings.fontElongation,
+                    valueRange = ClockFaceContract.MIN_FONT_ELONGATION..ClockFaceContract.MAX_FONT_ELONGATION,
+                    step = 0.05f,
+                    showAsPercentage = true,
+                    onValueChange = { value ->
+                        settings = settings.copy(fontElongation = value)
+                    },
+                )
+            }
         }
 
         PreferenceGroup(heading = stringResource(id = R.string.clock_face_color_heading)) {
@@ -750,6 +765,7 @@ private fun readClockFaceSettings(context: Context): ClockFaceSettings {
                 face = config.face,
                 color = config.color,
                 font = config.font,
+                fontElongation = config.fontElongation,
                 scale = config.scale,
                 offsetX = config.offsetX,
                 offsetY = config.offsetY,

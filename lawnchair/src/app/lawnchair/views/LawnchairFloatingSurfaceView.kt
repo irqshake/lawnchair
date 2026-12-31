@@ -37,8 +37,11 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import androidx.core.graphics.createBitmap
+import app.lawnchair.AppClosingAnimation
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.util.cached
 import com.android.app.animation.Interpolators
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.CellLayout
@@ -46,7 +49,6 @@ import com.android.launcher3.GestureNavContract
 import com.android.launcher3.Insettable
 import com.android.launcher3.LauncherAnimUtils
 import com.android.launcher3.LauncherState
-import com.android.launcher3.QuickstepTransitionManager.CONTENT_SCALE_DURATION
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.Executors
@@ -137,11 +139,13 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
     fun getLauncherContentAnimator(
         startDelay: Int,
+        style: AppClosingAnimation,
     ): Pair<AnimatorSet?, Runnable?> {
         val launcherAnimator = AnimatorSet()
         val endListener: Runnable?
 
         val scales = floatArrayOf(mDeviceProfile.workspaceContentScale, 1f)
+        val duration = style.spec.durationMs.coerceAtLeast(1L)
 
         mLauncher.pauseExpensiveViewUpdates()
 
@@ -152,25 +156,30 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         )
         viewsToAnimate.add(mLauncher.hotseat)
 
-        viewsToAnimate.forEach(
-            Consumer { view: View? ->
+        val previousLayerTypes = IntArray(viewsToAnimate.size)
+        viewsToAnimate.forEachIndexed { index, view ->
+            if (view != null) {
+                previousLayerTypes[index] = view.layerType
+                if (view.layerType != LAYER_TYPE_HARDWARE) {
+                    view.setLayerType(LAYER_TYPE_HARDWARE, null)
+                }
                 val scaleAnim =
                     ObjectAnimator.ofFloat<View?>(view, LauncherAnimUtils.SCALE_PROPERTY, *scales)
-                        .setDuration(CONTENT_SCALE_DURATION.toLong() * 2)
+                        .setDuration(duration)
                 scaleAnim.interpolator = Interpolators.DECELERATE_1_5
                 launcherAnimator.play(scaleAnim)
-            },
-        )
+            }
+        }
 
         endListener = Runnable {
-            viewsToAnimate.forEach(
-                Consumer { view: View? ->
-                    if (view != null) {
-                        LauncherAnimUtils.SCALE_PROPERTY.set(view, 1f)
-                        view.setLayerType(LAYER_TYPE_NONE, null)
+            viewsToAnimate.forEachIndexed { index, view ->
+                if (view != null) {
+                    LauncherAnimUtils.SCALE_PROPERTY.set(view, 1f)
+                    if (previousLayerTypes[index] != LAYER_TYPE_HARDWARE) {
+                        view.setLayerType(previousLayerTypes[index], null)
                     }
-                },
-            )
+                }
+            }
             mLauncher.resumeExpensiveViewUpdates()
         }
 
@@ -345,8 +354,9 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
             val anim = AnimatorSet()
             val startDelay = RefreshRateTracker.getSingleFrameMs(launcher)
+            val style = PreferenceManager2.getInstance(launcher).appClosingAnimation.cached()
             val launcherContentAnimator: Pair<AnimatorSet?, Runnable?> =
-                view.getLauncherContentAnimator(startDelay)
+                view.getLauncherContentAnimator(startDelay, style)
             anim.playTogether(launcherContentAnimator.first)
             anim.addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {

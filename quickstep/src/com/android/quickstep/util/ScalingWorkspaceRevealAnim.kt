@@ -43,14 +43,16 @@ import com.android.quickstep.views.RecentsView
  * Creates an animation where the workspace and hotseat fade in while revealing from the center of
  * the screen outwards radially. This is used in conjunction with the swipe up to home animation.
  */
-class ScalingWorkspaceRevealAnim(
+class ScalingWorkspaceRevealAnim @JvmOverloads constructor(
     private val launcher: QuickstepLauncher,
     siblingAnimation: RectFSpringAnim?,
-    windowTargetRect: RectF?
+    windowTargetRect: RectF?,
+    durationMs: Long = SCALE_DURATION_MS,
 ) {
     companion object {
         private const val FADE_DURATION_MS = 200L
         private const val SCALE_DURATION_MS = 1000L
+        private const val TARGET_EPSILON = 0.5f
         private const val MAX_ALPHA = 1f
         private const val MIN_ALPHA = 0f
         private const val MAX_SIZE = 1f
@@ -70,7 +72,8 @@ class ScalingWorkspaceRevealAnim(
             )
     }
 
-    private val animation = PendingAnimation(SCALE_DURATION_MS)
+    private val animationDuration = durationMs.coerceAtLeast(1L)
+    private val animation = PendingAnimation(animationDuration)
 
     init {
         // Make sure the starting state is right for the animation.
@@ -111,7 +114,8 @@ class ScalingWorkspaceRevealAnim(
 
         // Fade in quickly at the beginning of the animation, so the content doesn't look like it's
         // popping into existence out of nowhere.
-        val fadeClamp = FADE_DURATION_MS.toFloat() / SCALE_DURATION_MS
+        val fadeDuration = minOf(FADE_DURATION_MS, animationDuration)
+        val fadeClamp = fadeDuration.toFloat() / animationDuration
         workspace.alpha = MIN_ALPHA
         animation.setViewAlpha(
             workspace,
@@ -144,45 +148,64 @@ class ScalingWorkspaceRevealAnim(
         // targeting the current position. Since we can't easily access this, instead we calculate
         // it using the animation of the whole of home.
         // We start by caching the final target position, as this is the base for the transforms.
-        val originalTarget = RectF(windowTargetRect)
+        val targetRect = windowTargetRect
+        val originalTarget = targetRect?.let { RectF(it) }
+        val transformed = RectF()
+        val transformMatrix = Matrix()
+        val inverseScaleMatrix = Matrix()
         animation.addOnFrameListener {
-            val transformed = RectF(originalTarget)
+            if (targetRect == null || originalTarget == null) return@addOnFrameListener
+            transformed.set(originalTarget)
 
             // First we scale down using the same pivot as the workspace scale, so we find the
             // correct position AND size.
-            transformed.transform(
-                Matrix().apply {
-                    setScale(workspace.scaleX, workspace.scaleY, workspace.pivotX, workspace.pivotY)
-                }
+            transformMatrix.setScale(
+                workspace.scaleX,
+                workspace.scaleY,
+                workspace.pivotX,
+                workspace.pivotY,
             )
+            transformed.transform(transformMatrix)
             // Then we scale back up around the center of the current position. This is because the
             // icon animation behaves poorly if it is given a target that is smaller than the size
             // of the icon.
-            transformed.transform(
-                Matrix().apply {
-                    setScale(
-                        1 / workspace.scaleX,
-                        1 / workspace.scaleY,
-                        transformed.centerX(),
-                        transformed.centerY()
-                    )
-                }
+            inverseScaleMatrix.setScale(
+                1 / workspace.scaleX,
+                1 / workspace.scaleY,
+                transformed.centerX(),
+                transformed.centerY(),
             )
+            transformed.transform(inverseScaleMatrix)
 
-            if (transformed != windowTargetRect) {
-                windowTargetRect?.set(transformed)
+            if (Math.abs(transformed.left - targetRect.left) > TARGET_EPSILON ||
+                Math.abs(transformed.top - targetRect.top) > TARGET_EPSILON ||
+                Math.abs(transformed.right - targetRect.right) > TARGET_EPSILON ||
+                Math.abs(transformed.bottom - targetRect.bottom) > TARGET_EPSILON
+            ) {
+                targetRect.set(transformed)
                 siblingAnimation?.onTargetPositionChanged()
             }
         }
 
-        // Needed to avoid text artefacts during the scale animation.
-        workspace.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        hotseat.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Needed to avoid text artefacts during the scale animation. Restore whatever layer type
+        // the views had before instead of forcing them back to none.
+        val workspaceLayerType = workspace.layerType
+        val hotseatLayerType = hotseat.layerType
+        if (workspaceLayerType != View.LAYER_TYPE_HARDWARE) {
+            workspace.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+        if (hotseatLayerType != View.LAYER_TYPE_HARDWARE) {
+            hotseat.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
         animation.addListener(
             AnimatorListeners.forEndCallback(
                 Runnable {
-                    workspace.setLayerType(View.LAYER_TYPE_NONE, null)
-                    hotseat.setLayerType(View.LAYER_TYPE_NONE, null)
+                    if (workspaceLayerType != View.LAYER_TYPE_HARDWARE) {
+                        workspace.setLayerType(workspaceLayerType, null)
+                    }
+                    if (hotseatLayerType != View.LAYER_TYPE_HARDWARE) {
+                        hotseat.setLayerType(hotseatLayerType, null)
+                    }
                 }
             )
         )

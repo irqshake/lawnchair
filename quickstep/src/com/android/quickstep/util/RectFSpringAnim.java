@@ -116,6 +116,9 @@ public class RectFSpringAnim extends ReleaseCheck {
 
     private float mMinVisChange;
     private int mMaxVelocityPxPerS;
+    private float mLastTargetX = Float.NaN;
+    private float mLastTargetY = Float.NaN;
+    private static final float TARGET_EPSILON = 0.5f;
 
     /**
      * Indicates which part of the start & target rects we are interpolating between.
@@ -182,53 +185,36 @@ public class RectFSpringAnim extends ReleaseCheck {
     }
 
     public void onTargetPositionChanged() {
+        final float targetX = mTargetRect.centerX();
+        final float targetY = getTrackedYFromRect(mTargetRect);
+        if (Math.abs(targetX - mLastTargetX) < TARGET_EPSILON
+                && Math.abs(targetY - mLastTargetY) < TARGET_EPSILON) {
+            return;
+        }
+        mLastTargetX = targetX;
+        mLastTargetY = targetY;
+
         if (enableScalingRevealHomeAnimation()) {
             if (isEnded()) {
                 return;
             }
 
             if (mRectXSpring != null) {
-                mRectXSpring.animateToFinalPosition(mTargetRect.centerX());
+                mRectXSpring.animateToFinalPosition(targetX);
                 mRectXAnimEnded = false;
             }
 
             if (mRectYSpring != null) {
-                switch (mTracking) {
-                    case TRACKING_TOP:
-                        mRectYSpring.animateToFinalPosition(mTargetRect.top);
-                        break;
-                    case TRACKING_BOTTOM:
-                        mRectYSpring.animateToFinalPosition(mTargetRect.bottom);
-                        break;
-                    case TRACKING_CENTER:
-                        mRectYSpring.animateToFinalPosition(mTargetRect.centerY());
-                        break;
-                }
+                mRectYSpring.animateToFinalPosition(targetY);
                 mRectYAnimEnded = false;
             }
         } else {
-            if (mRectXAnim != null && mRectXAnim.getTargetPosition() != mTargetRect.centerX()) {
-                mRectXAnim.updatePosition(mCurrentCenterX, mTargetRect.centerX());
+            if (mRectXAnim != null && mRectXAnim.getTargetPosition() != targetX) {
+                mRectXAnim.updatePosition(mCurrentCenterX, targetX);
             }
 
-            if (mRectYAnim != null) {
-                switch (mTracking) {
-                    case TRACKING_TOP:
-                        if (mRectYAnim.getTargetPosition() != mTargetRect.top) {
-                            mRectYAnim.updatePosition(mCurrentY, mTargetRect.top);
-                        }
-                        break;
-                    case TRACKING_BOTTOM:
-                        if (mRectYAnim.getTargetPosition() != mTargetRect.bottom) {
-                            mRectYAnim.updatePosition(mCurrentY, mTargetRect.bottom);
-                        }
-                        break;
-                    case TRACKING_CENTER:
-                        if (mRectYAnim.getTargetPosition() != mTargetRect.centerY()) {
-                            mRectYAnim.updatePosition(mCurrentY, mTargetRect.centerY());
-                        }
-                        break;
-                }
+            if (mRectYAnim != null && mRectYAnim.getTargetPosition() != targetY) {
+                mRectYAnim.updatePosition(mCurrentY, targetY);
             }
         }
     }

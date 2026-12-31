@@ -92,6 +92,8 @@ public class LauncherBackAnimationController {
 
     private final QuickstepTransitionManager mQuickstepTransitionManager;
     private final Matrix mTransformMatrix = new Matrix();
+    private final float[] mTransformMatrixValues = new float[9];
+    private final PointF mBackVelocityPxPerS = new PointF();
     /** The window position at the beginning of the back animation. */
     private final Rect mStartRect = new Rect();
     /** The current window position. */
@@ -208,6 +210,8 @@ public class LauncherBackAnimationController {
                     // Skip animating back progress if Launcher isn't visible yet.
                     return;
                 }
+                controller.mBackVelocityPxPerS.set(
+                        backMotionEvent.getVelocityX(), backMotionEvent.getVelocityY());
                 mProgressAnimator.onBackProgressed(backMotionEvent);
             });
         }
@@ -301,6 +305,7 @@ public class LauncherBackAnimationController {
                 .show(appTarget.leash)
                 .setAnimationTransaction();
         mBackTarget = appTarget;
+        mBackVelocityPxPerS.set(backEvent.getVelocityX(), backEvent.getVelocityY());
         mInitialTouchPos.set(backEvent.getTouchX(), backEvent.getTouchY());
 
         mStartRect.set(appTarget.windowConfiguration.getMaxBounds());
@@ -406,7 +411,7 @@ public class LauncherBackAnimationController {
         mTransformMatrix.postTranslate(targetRect.left, targetRect.top);
 
         if (mBackTarget.leash.isValid()) {
-            mTransaction.setMatrix(mBackTarget.leash, mTransformMatrix, new float[9]);
+            mTransaction.setMatrix(mBackTarget.leash, mTransformMatrix, mTransformMatrixValues);
             mTransaction.setWindowCrop(mBackTarget.leash, mStartRect);
             mTransaction.setCornerRadius(mBackTarget.leash, cornerRadius);
         }
@@ -459,7 +464,10 @@ public class LauncherBackAnimationController {
                     false /* fromUnlock */,
                     resolveRectF,
                     cornerRadius,
-                    mBackInProgress /* fromPredictiveBack */);
+                    mBackInProgress /* fromPredictiveBack */,
+                    new PointF(
+                            mBackVelocityPxPerS.x / 1000f,
+                            mBackVelocityPxPerS.y / 1000f));
         startTransitionAnimations(pair.first, pair.second);
         mLauncher.clearForceInvisibleFlag(INVISIBLE_ALL);
         customizeStatusBarAppearance(true);
@@ -471,6 +479,7 @@ public class LauncherBackAnimationController {
         mLauncherTarget = null;
         mBackInProgress = false;
         mBackProgress = 0;
+        mBackVelocityPxPerS.set(0f, 0f);
         mTransformMatrix.reset();
         mCurrentRect.setEmpty();
         mStartRect.setEmpty();

@@ -174,6 +174,7 @@ import java.util.List;
 
 import app.lawnchair.AppClosingAnimation;
 import app.lawnchair.AppOpeningAnimation;
+import app.lawnchair.ClosingAnimationSpec;
 import app.lawnchair.compat.LawnchairQuickstepCompat;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.util.PreferenceCache;
@@ -583,7 +584,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 mLauncher.resumeExpensiveViewUpdates();
             };
         } else if (mLauncher.isInState(OVERVIEW)) {
-            endListener = composeViewContentAnimator(launcherAnimator, alphas, scales);
+            endListener = composeViewContentAnimator(launcherAnimator, alphas, scales,
+                    contentAlphaDuration, contentScaleDuration);
         } else {
             List<View> viewsToAnimate = new ArrayList<>();
             Workspace<?> workspace = mLauncher.getWorkspace();
@@ -664,17 +666,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     protected Runnable composeViewContentAnimator(@NonNull AnimatorSet anim,
                                                   float[] alphas, float[] scales) {
+        return composeViewContentAnimator(anim, alphas, scales,
+                CONTENT_ALPHA_DURATION, CONTENT_SCALE_DURATION);
+    }
+
+    private Runnable composeViewContentAnimator(@NonNull AnimatorSet anim,
+                                                float[] alphas, float[] scales,
+                                                long alphaDuration, long scaleDuration) {
         RecentsView overview = mLauncher.getOverviewPanel();
         ObjectAnimator alpha = ObjectAnimator.ofFloat(overview,
                 RecentsView.CONTENT_ALPHA, alphas);
-        alpha.setDuration(CONTENT_ALPHA_DURATION);
+        alpha.setDuration(alphaDuration);
         alpha.setInterpolator(LINEAR);
         anim.play(alpha);
         overview.setFreezeViewVisibility(true);
 
         ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(overview, SCALE_PROPERTY, scales);
-        scaleAnim.setInterpolator(AGGRESSIVE_EASE);
-        scaleAnim.setDuration(CONTENT_SCALE_DURATION);
+        scaleAnim.setInterpolator(DECELERATE_1_5);
+        scaleAnim.setDuration(scaleDuration);
         anim.play(scaleAnim);
 
         return () -> {
@@ -999,7 +1008,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final float centerX = windowTargetBounds.exactCenterX();
         final float centerY = windowTargetBounds.exactCenterY();
         final float initialRadius = supportsRoundedCornersOnWindows(mLauncher.getResources())
-                ? Math.min(crop.width(), crop.height()) * spec.startRadiusFraction
+                ? Math.min(windowTargetBounds.width(), windowTargetBounds.height())
+                        * spec.startRadiusFraction
                 : 0f;
         final float finalRadius = mDeviceProfile.isMultiWindowMode
                 ? 0 : getWindowCornerRadius(mLauncher);
@@ -1022,16 +1032,21 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         final Interpolator motionInterpolator = spec.motionInterpolator != null
                 ? spec.motionInterpolator : mOpeningInterpolator;
+        final Interpolator scaleInterpolator = spec.scaleInterpolator != null
+                ? spec.scaleInterpolator : motionInterpolator;
         final Interpolator alphaInterpolator = spec.alphaInterpolator != null
                 ? spec.alphaInterpolator : motionInterpolator;
         final Interpolator radiusInterpolator = spec.radiusInterpolator != null
                 ? spec.radiusInterpolator : motionInterpolator;
+        final long alphaDuration = Math.max(1L,
+                Math.round(duration * spec.windowAlphaDurationFraction));
         final long navFadeOutDuration = scaleDuration(ANIMATION_NAV_FADE_OUT_DURATION, duration);
         final long navFadeInDuration = scaleDuration(ANIMATION_NAV_FADE_IN_DURATION, duration);
 
         appAnimator.addUpdateListener(new MultiValueUpdateListener() {
-            final FloatProp mScale = new FloatProp(spec.startScale, 1f, motionInterpolator);
-            final FloatProp mAlpha = new FloatProp(0f, 1f, alphaInterpolator);
+            final FloatProp mScale = new FloatProp(spec.startScale, 1f, scaleInterpolator);
+            final FloatProp mAlpha = new FloatProp(0f, 1f,
+                    clampToDuration(alphaInterpolator, 0, alphaDuration, duration));
             final FloatProp mRadius = new FloatProp(initialRadius, finalRadius, radiusInterpolator);
             final FloatProp mShadowRadius = new FloatProp(0f, finalShadowRadius,
                     motionInterpolator);
@@ -1126,7 +1141,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (style == null) {
             return CLOSING_TRANSITION_DURATION_MS;
         }
-        return Math.max(120L, style.getOverlayDurationMs());
+        return Math.max(120L, style.getSpec().getDurationMs());
     }
 
     private float getClosingContentDurationScale() {
@@ -1134,13 +1149,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (style == null) {
             return 1f;
         }
-        float scale = style.getOverlayDurationMs()
-                / (float) AppClosingAnimation.DEFAULT.getOverlayDurationMs();
+        float scale = style.getSpec().getDurationMs()
+                / (float) AppClosingAnimation.DEFAULT.getSpec().getDurationMs();
         return Math.max(0.5f, Math.min(1.8f, scale));
     }
 
     private static boolean isLightweightClosingStyle(AppClosingAnimation style) {
-        return style == AppClosingAnimation.FADE || style == AppClosingAnimation.RIPPLE;
+        return style != null && style.isLightweight();
     }
 
     private static void applyClosingSpringTuning(DefaultSpringConfig config,
@@ -1148,56 +1163,18 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (style == null) {
             return;
         }
-        switch (style) {
-            case SETTLE:
-                config.applyTuning(0.90f, 1.22f, 0.94f, 1.18f);
-                break;
-            case GLIDE:
-                config.applyTuning(1.28f, 1.18f, 1.32f, 1.14f);
-                break;
-            case DRIFT:
-                config.applyTuning(0.80f, 1.08f, 0.84f, 1.02f);
-                break;
-            case CASCADE:
-                config.applyTuning(1.05f, 1.12f, 1.12f, 1.06f);
-                break;
-            case IRIS:
-                config.applyTuning(1.12f, 1.16f, 1.02f, 1.20f);
-                break;
-            case MAGNET:
-                config.applyTuning(1.85f, 1.28f, 1.80f, 1.24f);
-                break;
-            default:
-                break;
-        }
+        ClosingAnimationSpec spec = style.getSpec();
+        config.applyTuning(spec.getStiffnessScale(), spec.getDampingScale(),
+                spec.getScaleStiffnessFactor(), spec.getScaleDampingFactor());
     }
 
     private static void applyClosingVelocityTuning(PointF velocity, AppClosingAnimation style) {
         if (style == null) {
             return;
         }
-        switch (style) {
-            case SETTLE:
-                velocity.y *= 0.62f;
-                break;
-            case GLIDE:
-                velocity.y *= 1.08f;
-                break;
-            case DRIFT:
-                velocity.y *= 0.20f;
-                break;
-            case CASCADE:
-                velocity.y *= 0.82f;
-                break;
-            case IRIS:
-                velocity.y *= 0.95f;
-                break;
-            case MAGNET:
-                velocity.y *= 1.28f;
-                break;
-            default:
-                break;
-        }
+        ClosingAnimationSpec spec = style.getSpec();
+        velocity.x *= spec.getVelocityScaleX();
+        velocity.y *= spec.getVelocityScaleY();
     }
 
     private float getOpeningAnimationSpeedMultiplier() {
@@ -1221,6 +1198,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         OpeningAnimationKind kind = OpeningAnimationKind.ICON_MORPH;
         Interpolator motionInterpolator = mOpeningInterpolator;
         Interpolator xInterpolator = mOpeningXInterpolator;
+        Interpolator scaleInterpolator = null;
         Interpolator alphaInterpolator = null;
         Interpolator radiusInterpolator = null;
         float startScale = 1f;
@@ -1231,11 +1209,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 APP_LAUNCH_ALPHA_START_DELAY / (float) APP_LAUNCH_DURATION;
         float iconAlphaDurationFraction =
                 APP_LAUNCH_ALPHA_DURATION / (float) APP_LAUNCH_DURATION;
+        float windowAlphaDurationFraction = 0.72f;
         float shadowScale = 1f;
 
         switch (style) {
             case FAST:
-                baseDuration = 300L;
+                baseDuration = 260L;
                 motionInterpolator = DECELERATE_1_7;
                 xInterpolator = AGGRESSIVE_EASE;
                 startCropFraction = 0.82f;
@@ -1244,27 +1223,29 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 shadowScale = 0.35f;
                 break;
             case FADE:
-                baseDuration = 360L;
+                baseDuration = 300L;
                 kind = OpeningAnimationKind.WINDOW_FADE;
                 motionInterpolator = new PathInterpolator(0.2f, 0.9f, 0.25f, 1f);
                 alphaInterpolator = DECELERATE_1_5;
                 radiusInterpolator = DECELERATE_1_5;
                 startScale = 0.94f;
                 startRadiusFraction = 0.10f;
+                windowAlphaDurationFraction = 0.82f;
                 shadowScale = 0.20f;
                 break;
             case SCALE_UP:
-                baseDuration = 380L;
+                baseDuration = 340L;
                 kind = OpeningAnimationKind.WINDOW_SCALE;
                 motionInterpolator = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
                 alphaInterpolator = AGGRESSIVE_EASE;
                 radiusInterpolator = DECELERATE_1_5;
                 startScale = 0.68f;
                 startRadiusFraction = 0.11f;
+                windowAlphaDurationFraction = 0.68f;
                 shadowScale = 0.18f;
                 break;
             case SILKY:
-                baseDuration = 560L;
+                baseDuration = 420L;
                 motionInterpolator = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
                 xInterpolator = new PathInterpolator(0.2f, 0.85f, 0.15f, 1f);
                 startCropFraction = -1f;
@@ -1273,7 +1254,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 shadowScale = 0.45f;
                 break;
             case FLUID:
-                baseDuration = 400L;
+                baseDuration = 360L;
                 motionInterpolator = new PathInterpolator(0.12f, 0.9f, 0.18f, 1f);
                 xInterpolator = AGGRESSIVE_EASE;
                 startCropFraction = 0.68f;
@@ -1282,35 +1263,39 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 shadowScale = 0.18f;
                 break;
             case BLOOM:
-                baseDuration = 480L;
+                baseDuration = 400L;
                 kind = OpeningAnimationKind.WINDOW_SCALE;
                 motionInterpolator = new PathInterpolator(0.18f, 0.9f, 0.22f, 1f);
                 alphaInterpolator = DECELERATE_1_5;
                 radiusInterpolator = mOpeningInterpolator;
                 startScale = 0.82f;
                 startRadiusFraction = 0.10f;
+                windowAlphaDurationFraction = 0.68f;
                 shadowScale = 0.16f;
                 break;
             case RISE:
-                baseDuration = 460L;
+                baseDuration = 400L;
                 kind = OpeningAnimationKind.WINDOW_RISE;
                 motionInterpolator = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
                 alphaInterpolator = DECELERATE_1_5;
                 radiusInterpolator = DECELERATE_1_5;
-                startScale = 0.86f;
-                startOffsetFraction = 0.24f;
-                startRadiusFraction = 0.12f;
-                shadowScale = 0.16f;
+                startScale = 0.90f;
+                startOffsetFraction = 0.14f;
+                startRadiusFraction = 0.10f;
+                windowAlphaDurationFraction = 0.72f;
+                shadowScale = 0.14f;
                 break;
             case POP:
-                baseDuration = 480L;
+                baseDuration = 380L;
                 kind = OpeningAnimationKind.WINDOW_SCALE;
-                motionInterpolator = new OvershootInterpolator(1.35f);
+                motionInterpolator = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
+                scaleInterpolator = new OvershootInterpolator(0.9f);
                 alphaInterpolator = DECELERATE_1_5;
                 radiusInterpolator = DECELERATE_1_5;
-                startScale = 0.55f;
-                startRadiusFraction = 0.14f;
-                shadowScale = 0.20f;
+                startScale = 0.68f;
+                startRadiusFraction = 0.12f;
+                windowAlphaDurationFraction = 0.66f;
+                shadowScale = 0.16f;
                 break;
             case DEFAULT:
             case SYSTEM_DEFAULT:
@@ -1321,9 +1306,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         float safeSpeed = Math.max(0.5f, Math.min(2f, speedMultiplier));
         long duration = Math.max(120L, Math.round(baseDuration / safeSpeed));
         return new OpeningAnimationSpec(duration, kind, motionInterpolator, xInterpolator,
-                alphaInterpolator, radiusInterpolator, startScale, startOffsetFraction,
-                startRadiusFraction, startCropFraction, iconAlphaStartFraction,
-                iconAlphaDurationFraction, shadowScale);
+                scaleInterpolator, alphaInterpolator, radiusInterpolator, startScale,
+                startOffsetFraction, startRadiusFraction, startCropFraction,
+                iconAlphaStartFraction, iconAlphaDurationFraction,
+                windowAlphaDurationFraction, shadowScale);
     }
 
     private Animator getOpeningWindowAnimatorsForWidget(LauncherAppWidgetHostView v,
@@ -2000,21 +1986,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final Rect crop = new Rect();
         final float windowCornerRadius = mDeviceProfile.isMultiWindowMode
                 ? 0 : getWindowCornerRadius(mLauncher);
-        final boolean isRipple = style == AppClosingAnimation.RIPPLE;
-        final float endScale = isRipple ? 1.12f : 0.94f;
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0f, 1f);
         closingAnimator.setDuration(getClosingStyleDuration(style));
         closingAnimator.setInterpolator(LINEAR);
         closingAnimator.addUpdateListener(animation -> {
             final float progress = animation.getAnimatedFraction();
-            final float eased = isRipple
-                    ? DECELERATE_1_5.getInterpolation(progress)
-                    : DECELERATE_1_7.getInterpolation(progress);
-            final float scale = 1f + (endScale - 1f) * eased;
-            final float alpha = isRipple
-                    ? 1f - Math.min(1f, (float) Math.pow(progress, 1.35))
-                    : 1f - ACCELERATE_1_5.getInterpolation(progress);
-            final float shadowRadius = mMaxShadowRadius * 0.55f * (1f - eased);
+            final float scale = style.lightweightScale(progress);
+            final float alpha = style.lightweightAlpha(progress);
+            final float shadowRadius = mMaxShadowRadius * style.lightweightShadowFactor(progress);
             SurfaceControl.Transaction transaction = surfaceApplier.obtainTransaction();
             for (int i = appTargets.length - 1; i >= 0; i--) {
                 RemoteAnimationTarget target = appTargets[i];
@@ -2125,6 +2104,22 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             RectF startRect,
             float startWindowCornerRadius,
             boolean fromPredictiveBack) {
+        return createWallpaperOpenAnimations(appTargets, wallpaperTargets, fromUnlock, startRect,
+                startWindowCornerRadius, fromPredictiveBack, null);
+    }
+
+    /**
+     * Creates the closing animation, optionally seeded with the predictive-back gesture velocity
+     * (in px/ms) so committing the gesture preserves the user's motion.
+     */
+    public Pair<RectFSpringAnim, AnimatorSet> createWallpaperOpenAnimations(
+            RemoteAnimationTarget[] appTargets,
+            RemoteAnimationTarget[] wallpaperTargets,
+            boolean fromUnlock,
+            RectF startRect,
+            float startWindowCornerRadius,
+            boolean fromPredictiveBack,
+            @Nullable PointF velocityPxPerMs) {
         AnimatorSet anim = new AnimatorSet();
         RectFSpringAnim rectFSpringAnim = null;
 
@@ -2148,6 +2143,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         boolean skipAllAppsScale = false;
         AppClosingAnimation closingStyle = getClosingAnimation();
         boolean lightweightClosing = isLightweightClosingStyle(closingStyle);
+        final long closingStyleDuration = getClosingStyleDuration(closingStyle);
         if (fromUnlock) {
             anim.play(getUnlockWindowAnimator(appTargets, wallpaperTargets));
         } else if (ENABLE_BACK_SWIPE_HOME_ANIMATION.get()
@@ -2157,7 +2153,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         fromPredictiveBack));
             } else {
                 PointF velocity;
-                if (enableScalingRevealHomeAnimation()) {
+                if (velocityPxPerMs != null) {
+                    velocity = new PointF(velocityPxPerMs.x, velocityPxPerMs.y);
+                } else if (enableScalingRevealHomeAnimation()) {
                     velocity = new PointF();
                 } else {
                     // Use a fixed velocity to start the animation.
@@ -2181,7 +2179,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         anim.play(
                                 new ScalingWorkspaceRevealAnim(
                                         mLauncher, rectFSpringAnim,
-                                        rectFSpringAnim.getTargetRect()).getAnimators());
+                                        rectFSpringAnim.getTargetRect(),
+                                        closingStyleDuration).getAnimators());
                     } else {
                         anim.play(new StaggeredWorkspaceAnim(mLauncher, velocity.y,
                                 true /* animateOverviewScrim */, launcherView).getAnimators());
@@ -2199,8 +2198,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             anim.play(getLightweightClosingWindowAnimators(appTargets, closingStyle,
                     fromPredictiveBack));
         } else {
-            anim.play(getFallbackClosingWindowAnimators(appTargets,
-                    getClosingStyleDuration(closingStyle)));
+            anim.play(getFallbackClosingWindowAnimators(appTargets, closingStyleDuration));
         }
 
         // Normally, we run the launcher content animation when we are transitioning
@@ -2479,6 +2477,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final OpeningAnimationKind kind;
         final Interpolator motionInterpolator;
         final Interpolator xInterpolator;
+        final Interpolator scaleInterpolator;
         final Interpolator alphaInterpolator;
         final Interpolator radiusInterpolator;
         final float startScale;
@@ -2487,19 +2486,22 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final float startCropFraction;
         final float iconAlphaStartFraction;
         final float iconAlphaDurationFraction;
+        final float windowAlphaDurationFraction;
         final float shadowScale;
 
         OpeningAnimationSpec(long duration, OpeningAnimationKind kind,
                              Interpolator motionInterpolator, Interpolator xInterpolator,
+                             Interpolator scaleInterpolator,
                              Interpolator alphaInterpolator, Interpolator radiusInterpolator,
                              float startScale, float startOffsetFraction,
                              float startRadiusFraction, float startCropFraction,
                              float iconAlphaStartFraction, float iconAlphaDurationFraction,
-                             float shadowScale) {
+                             float windowAlphaDurationFraction, float shadowScale) {
             this.duration = duration;
             this.kind = kind;
             this.motionInterpolator = motionInterpolator;
             this.xInterpolator = xInterpolator;
+            this.scaleInterpolator = scaleInterpolator;
             this.alphaInterpolator = alphaInterpolator;
             this.radiusInterpolator = radiusInterpolator;
             this.startScale = startScale;
@@ -2508,6 +2510,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             this.startCropFraction = startCropFraction;
             this.iconAlphaStartFraction = iconAlphaStartFraction;
             this.iconAlphaDurationFraction = iconAlphaDurationFraction;
+            this.windowAlphaDurationFraction = windowAlphaDurationFraction;
             this.shadowScale = shadowScale;
         }
     }
@@ -2708,22 +2711,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         public float getCornerRadius(float progress) {
-            float clamped = Math.max(0f, Math.min(1f, progress));
-            float radiusProgress;
-            if (mStyle == AppClosingAnimation.IRIS) {
-                radiusProgress = (float) Math.sqrt(clamped);
-            } else if (mStyle == AppClosingAnimation.SETTLE) {
-                radiusProgress = 1f - (1f - clamped) * (1f - clamped);
-            } else if (mStyle == AppClosingAnimation.CASCADE) {
-                radiusProgress = clamped * clamped * (3f - 2f * clamped);
-            } else if (mStyle == AppClosingAnimation.MAGNET) {
-                float inv = 1f - clamped;
-                radiusProgress = 1f - inv * inv * inv;
-            } else if (mStyle == AppClosingAnimation.DRIFT) {
-                radiusProgress = clamped * clamped * (3f - 2f * clamped);
-            } else {
-                radiusProgress = clamped;
-            }
+            float clamped = progress;
+            float radiusProgress = mStyle == null
+                    ? Math.max(0f, Math.min(1f, clamped))
+                    : mStyle.radiusProgress(clamped);
             return Utilities.mapRange(radiusProgress, mStartRadius, mEndRadius);
         }
 
@@ -2786,31 +2777,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         protected float getWindowAlpha(float progress) {
             // Alpha interpolates between [1, 0] between style-specific progress values.
-            final float start;
-            final float end;
-            if (mStyle == AppClosingAnimation.SETTLE) {
-                start = 0.14f;
-                end = 0.94f;
-            } else if (mStyle == AppClosingAnimation.GLIDE) {
-                start = 0.04f;
-                end = 0.88f;
-            } else if (mStyle == AppClosingAnimation.DRIFT) {
-                start = 0.10f;
-                end = 0.95f;
-            } else if (mStyle == AppClosingAnimation.CASCADE) {
-                start = 0.08f;
-                end = 0.90f;
-            } else if (mStyle == AppClosingAnimation.IRIS) {
-                start = 0f;
-                end = 0.95f;
-            } else if (mStyle == AppClosingAnimation.MAGNET) {
-                start = 0.04f;
-                end = 0.86f;
-            } else {
-                start = 0f;
-                end = 0.88f;
-            }
-
+            final float start = mStyle == null ? 0f : mStyle.getSpec().getWindowAlphaStart();
+            final float end = mStyle == null ? 0.88f : mStyle.getSpec().getWindowAlphaEnd();
             if (progress <= start) {
                 return 1f;
             }

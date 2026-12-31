@@ -24,19 +24,21 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import app.lawnchair.AppClosingAnimation
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.util.cached
-import kotlin.math.abs
+import com.android.launcher3.Launcher
+import com.android.launcher3.views.FloatingIconView
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 class FullScreenOverlayView @JvmOverloads constructor(
     context: Context,
@@ -49,9 +51,16 @@ class FullScreenOverlayView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
 
-    private var endX = 0f
-    private var endY = 0f
+    private val drawRect = RectF()
+    private val targetRect = RectF()
+    private val tempRect = RectF()
+    private val tempViewBounds = Rect()
+    private val screenLocation = IntArray(2)
+    private val overlayLocation = IntArray(2)
+
+    private var endView: View? = null
     private var cornerRadius = 0f
+    private var drawAlpha = 1f
     private var currentAnimator: Animator? = null
 
     init {
@@ -61,19 +70,18 @@ class FullScreenOverlayView @JvmOverloads constructor(
     }
 
     fun pointyEndView(view: View) {
-        val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        endX = location[0] + view.width / 2f
-        endY = location[1] + view.height / 2f
+        endView = view
+        targetRect.setEmpty()
     }
 
     override fun onDraw(canvas: Canvas) {
-        val widthF = width.toFloat()
-        val heightF = height.toFloat()
-        if (cornerRadius <= 0f) {
-            canvas.drawRect(0f, 0f, widthF, heightF, paint)
+        if (drawAlpha <= 0f || drawRect.width() <= 0f || drawRect.height() <= 0f) return
+        paint.alpha = (drawAlpha.coerceIn(0f, 1f) * 255f).roundToInt()
+        val radius = min(cornerRadius, min(drawRect.width(), drawRect.height()) / 2f)
+        if (radius <= 0f) {
+            canvas.drawRect(drawRect, paint)
         } else {
-            canvas.drawRoundRect(0f, 0f, widthF, heightF, cornerRadius, cornerRadius, paint)
+            canvas.drawRoundRect(drawRect, radius, radius, paint)
         }
     }
 
@@ -87,24 +95,43 @@ class FullScreenOverlayView @JvmOverloads constructor(
         style: AppClosingAnimation,
         onEnd: (() -> Unit)? = null,
     ) {
-        if (!isAttachedToWindow) {
-            post {
-                if (isAttachedToWindow) {
-                    startClosingAnimation(style, onEnd)
+        if (!isAttachedToWindow || width <= 0 || height <= 0) {
+            if (isAttachedToWindow) {
+                addOnLayoutChangeListener(
+                    object : View.OnLayoutChangeListener {
+                        override fun onLayoutChange(
+                            v: View,
+                            left: Int,
+                            top: Int,
+                            right: Int,
+                            bottom: Int,
+                            oldLeft: Int,
+                            oldTop: Int,
+                            oldRight: Int,
+                            oldBottom: Int,
+                        ) {
+                            if (width > 0 && height > 0) {
+                                removeOnLayoutChangeListener(this)
+                                startClosingAnimation(style, onEnd)
+                            }
+                        }
+                    },
+                )
+            } else {
+                post {
+                    if (isAttachedToWindow) {
+                        startClosingAnimation(style, onEnd)
+                    }
                 }
             }
             return
         }
-        if (endX == 0f && endY == 0f) {
-            endX = width / 2f
-            endY = height / 2f
-        }
 
+        resolveTargetRect()
         resetState()
-        val duration = style.overlayDurationMs.coerceAtLeast(160L)
+        val duration = style.overlayDurationMs.coerceAtLeast(120L)
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             this.duration = duration
-            interpolator = LinearInterpolator()
             addUpdateListener { animation ->
                 applyState(style, animation.animatedValue as Float)
             }
@@ -124,26 +151,77 @@ class FullScreenOverlayView @JvmOverloads constructor(
         animator.start()
     }
 
+    private fun resolveTargetRect() {
+        val widthF = width.toFloat()
+        val heightF = height.toFloat()
+        val fallbackRadius = 24f * resources.displayMetrics.density
+        targetRect.set(
+            widthF / 2f - fallbackRadius,
+            heightF / 2f - fallbackRadius,
+            widthF / 2f + fallbackRadius,
+            heightF / 2f + fallbackRadius,
+        )
+
+        val view = endView ?: return
+        val launcher = Launcher.getLauncher(context)
+        if (launcher != null) {
+            try {
+                FloatingIconView.getLocationBoundsForView(
+                    launcher,
+                    view,
+                    false /* isOpening */,
+                    tempRect,
+                    tempViewBounds,
+                )
+                if (tempRect.width() > 0f && tempRect.height() > 0f) {
+                    launcher.dragLayer.getLocationOnScreen(screenLocation)
+                    getLocationOnScreen(overlayLocation)
+                    val offsetX = screenLocation[0] - overlayLocation[0]
+                    val offsetY = screenLocation[1] - overlayLocation[1]
+                    targetRect.set(
+                        tempRect.left + offsetX,
+                        tempRect.top + offsetY,
+                        tempRect.right + offsetX,
+                        tempRect.bottom + offsetY,
+                    )
+                    return
+                }
+            } catch (_: Throwable) {
+                // Fall back to the entire view bounds.
+            }
+        }
+
+        view.getLocationOnScreen(screenLocation)
+        getLocationOnScreen(overlayLocation)
+        val left = screenLocation[0] - overlayLocation[0]
+        val top = screenLocation[1] - overlayLocation[1]
+        targetRect.set(
+            left.toFloat(),
+            top.toFloat(),
+            (left + view.width).toFloat(),
+            (top + view.height).toFloat(),
+        )
+    }
+
     private fun resetState() {
-        alpha = 1f
         scaleX = 1f
         scaleY = 1f
         translationX = 0f
         translationY = 0f
-        if (cornerRadius != 0f) {
-            cornerRadius = 0f
-            invalidate()
-        }
+        alpha = 1f
+        drawRect.set(0f, 0f, width.toFloat(), height.toFloat())
+        cornerRadius = 0f
+        drawAlpha = 1f
+        paint.alpha = 255
+        invalidate()
     }
 
     private fun applyState(style: AppClosingAnimation, progress: Float) {
-        val dx = endX - width / 2f
-        val dy = endY - height / 2f
-        var targetScale = 1f
-        var targetTranslationX = 0f
-        var targetTranslationY = 0f
-        var targetAlpha = 1f
-        var radiusProgress = 0f
+        val widthF = width.toFloat()
+        val heightF = height.toFloat()
+        val centerX = widthF / 2f
+        val centerY = heightF / 2f
+        val spec = style.spec
 
         when (style) {
             AppClosingAnimation.DEFAULT,
@@ -153,94 +231,68 @@ class FullScreenOverlayView @JvmOverloads constructor(
             AppClosingAnimation.IRIS,
             AppClosingAnimation.MAGNET,
             -> {
-                val eased = when (style) {
-                    AppClosingAnimation.SETTLE, AppClosingAnimation.IRIS ->
-                        SETTLE_EASE.getInterpolation(progress)
-
-                    AppClosingAnimation.GLIDE -> GLIDE_EASE.getInterpolation(progress)
-                    AppClosingAnimation.CASCADE -> CASCADE_EASE.getInterpolation(progress)
-                    AppClosingAnimation.MAGNET -> SNAP_EASE.getInterpolation(progress)
-                    else -> SMOOTH_EASE.getInterpolation(progress)
-                }
-                targetScale = 1f - eased
-                targetTranslationX = dx * eased
-                targetTranslationY = dy * eased
-                radiusProgress = when (style) {
-                    AppClosingAnimation.IRIS -> sqrt(eased.coerceIn(0f, 1f))
-                    AppClosingAnimation.SETTLE -> 1f - (1f - eased) * (1f - eased)
-                    AppClosingAnimation.CASCADE -> eased * eased * (3f - 2f * eased)
-                    AppClosingAnimation.MAGNET -> {
-                        val inv = 1f - eased
-                        1f - inv * inv * inv
-                    }
-
-                    else -> eased
-                }
-                targetAlpha = when (style) {
-                    AppClosingAnimation.GLIDE -> fadeAfter(progress, 0.58f)
-                    AppClosingAnimation.MAGNET -> fadeAfter(progress, 0.64f)
-                    AppClosingAnimation.IRIS -> fadeAfter(progress, 0.86f)
-                    AppClosingAnimation.SETTLE -> fadeAfter(progress, 0.82f)
-                    AppClosingAnimation.CASCADE -> fadeAfter(progress, 0.74f)
-                    else -> fadeAfter(progress, 0.76f)
-                }
+                val eased = spec.easing.getInterpolation(progress).coerceIn(0f, 1f)
+                drawRect.set(
+                    lerp(0f, targetRect.left, eased),
+                    lerp(0f, targetRect.top, eased),
+                    lerp(widthF, targetRect.right, eased),
+                    lerp(heightF, targetRect.bottom, eased),
+                )
                 if (style == AppClosingAnimation.CASCADE) {
-                    // Give cascading windows a gentle arc instead of a straight linear slide.
-                    targetTranslationY += height * 0.035f * sin(eased * Math.PI).toFloat()
+                    drawRect.offset(0f, heightF * 0.035f * sin(eased * Math.PI).toFloat())
                 }
+                cornerRadius = min(drawRect.width(), drawRect.height()) / 2f *
+                    style.radiusProgress(eased)
+                drawAlpha = fadeAfter(style, progress)
             }
 
             AppClosingAnimation.DRIFT -> {
-                val eased = SOFT_EASE.getInterpolation(progress)
-                targetScale = 1f - 0.08f * eased
-                targetTranslationX = dx * 0.28f * eased
-                targetTranslationY = height * 0.14f * eased
-                radiusProgress = 0.55f * eased
-                targetAlpha = 1f - eased
+                val eased = spec.easing.getInterpolation(progress).coerceIn(0f, 1f)
+                val scale = 1f - 0.08f * eased
+                drawRect.set(
+                    centerX - widthF * scale / 2f,
+                    centerY - heightF * scale / 2f,
+                    centerX + widthF * scale / 2f,
+                    centerY + heightF * scale / 2f,
+                )
+                drawRect.offset(
+                    (targetRect.centerX() - centerX) * 0.28f * eased,
+                    heightF * 0.14f * eased,
+                )
+                cornerRadius = min(widthF, heightF) / 2f * 0.55f * eased
+                drawAlpha = 1f - eased
             }
 
-            AppClosingAnimation.FADE -> {
-                val eased = SMOOTH_EASE.getInterpolation(progress)
-                targetScale = 1f - 0.05f * eased
-                radiusProgress = 0.35f * eased
-                targetAlpha = 1f - FADE_OUT_EASE.getInterpolation(progress)
-            }
-
-            AppClosingAnimation.RIPPLE -> {
-                val eased = SMOOTH_EASE.getInterpolation(progress)
-                targetScale = 1f + 0.14f * eased
-                radiusProgress = 0.55f * eased
-                targetAlpha = 1f - progress * progress * (3f - 2f * progress)
+            AppClosingAnimation.FADE,
+            AppClosingAnimation.RIPPLE,
+            -> {
+                val scale = style.lightweightScale(progress)
+                val eased = style.lightweightEasedProgress(progress).coerceIn(0f, 1f)
+                drawRect.set(
+                    centerX - widthF * scale / 2f,
+                    centerY - heightF * scale / 2f,
+                    centerX + widthF * scale / 2f,
+                    centerY + heightF * scale / 2f,
+                )
+                val radiusFraction =
+                    if (style == AppClosingAnimation.RIPPLE) 0.55f else 0.35f
+                cornerRadius = min(widthF, heightF) / 2f * radiusFraction * eased
+                drawAlpha = style.lightweightAlpha(progress)
             }
         }
-
-        scaleX = targetScale.coerceAtLeast(0.01f)
-        scaleY = targetScale.coerceAtLeast(0.01f)
-        translationX = targetTranslationX
-        translationY = targetTranslationY
-        alpha = targetAlpha.coerceIn(0f, 1f)
-
-        val newRadius = width / 2f * radiusProgress
-        if (abs(newRadius - cornerRadius) > 0.5f) {
-            cornerRadius = newRadius
-            invalidate()
-        }
+        invalidate()
     }
 
-    private fun fadeAfter(progress: Float, start: Float): Float {
+    private fun fadeAfter(style: AppClosingAnimation, progress: Float): Float {
+        val start = style.spec.overlayFadeStart.coerceIn(0f, 1f)
         if (progress <= start) return 1f
-        return 1f - SOFT_EASE.getInterpolation((progress - start) / (1f - start))
+        val remaining = (1f - start).coerceAtLeast(0.0001f)
+        val fraction = ((progress - start) / remaining).coerceIn(0f, 1f)
+        return 1f - style.spec.fadeOutEasing.getInterpolation(fraction).coerceIn(0f, 1f)
     }
 
-    companion object {
-        private val SMOOTH_EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-        private val SETTLE_EASE = PathInterpolator(0.18f, 0.95f, 0.22f, 1f)
-        private val GLIDE_EASE = PathInterpolator(0.25f, 0.82f, 0.25f, 1f)
-        private val CASCADE_EASE = PathInterpolator(0.16f, 0.86f, 0.28f, 1f)
-        private val SNAP_EASE = PathInterpolator(0.55f, 0f, 0.15f, 1f)
-        private val SOFT_EASE = PathInterpolator(0.3f, 0.1f, 0.25f, 1f)
-        private val FADE_OUT_EASE = PathInterpolator(0.4f, 0f, 0.75f, 1f)
-    }
+    private fun lerp(start: Float, end: Float, fraction: Float): Float =
+        start + (end - start) * fraction
 }
 
 fun Activity.showFullScreenOverlay(

@@ -40,7 +40,6 @@ public class ClockFaceView extends LinearLayout {
     private ClockDateView mDateView;
     private Typeface mDefaultTimeTypeface;
     private float mBaseTimeTextSizeSp;
-    private float mTimeLetterSpacing;
     private AnalogClockView mAnalogView;
 
     public ClockFaceView(Context context, String face) {
@@ -153,21 +152,11 @@ public class ClockFaceView extends LinearLayout {
         mAnalogView = null;
         mDefaultTimeTypeface = null;
         mBaseTimeTextSizeSp = 0f;
-        mTimeLetterSpacing = 0f;
 
         switch (mConfig.face) {
             case ClockFaceContract.FACE_INLINE:
                 addDateView(16, 0.02f);
                 addTimeView("h:mm", "HH:mm", 82, robotoFlex(300, 100, false));
-                break;
-            case ClockFaceContract.FACE_SERIF:
-                addDateView(15, 0.12f);
-                addTimeView("h:mm", "HH:mm", 88, systemFile("NotoSerif-Regular.ttf", "serif",
-                        Typeface.NORMAL));
-                break;
-            case ClockFaceContract.FACE_OUTLINE:
-                addDateView(15, 0.08f);
-                addTimeView("h:mm", "HH:mm", 86, robotoFlex(100, 100, false));
                 break;
             case ClockFaceContract.FACE_ANALOG:
                 mAnalogView = new AnalogClockView(getContext());
@@ -200,10 +189,6 @@ public class ClockFaceView extends LinearLayout {
         clock.setGravity(Gravity.CENTER);
         clock.setFontFeatureSettings("tnum");
         clock.setLineSpacing(0f, 0.9f);
-        if (ClockFaceContract.FACE_OUTLINE.equals(mConfig.face)) {
-            mTimeLetterSpacing = 0.04f;
-            clock.setLetterSpacing(mTimeLetterSpacing);
-        }
         LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
         clock.setLayoutParams(params);
@@ -241,7 +226,7 @@ public class ClockFaceView extends LinearLayout {
         }
         mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mBaseTimeTextSizeSp);
         mTimeView.setTextScaleX(1f);
-        mTimeView.setLetterSpacing(mTimeLetterSpacing);
+        mTimeView.setLetterSpacing(0f);
         mTimeView.setCustomColon(false);
         Typeface typeface = resolveTypeface(mConfig.font, mDefaultTimeTypeface);
         if (typeface != null) {

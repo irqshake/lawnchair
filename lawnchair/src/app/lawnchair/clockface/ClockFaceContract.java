@@ -35,8 +35,6 @@ public final class ClockFaceContract {
 
     public static final String FACE_STACKED = "stacked";
     public static final String FACE_INLINE = "inline";
-    public static final String FACE_SERIF = "serif";
-    public static final String FACE_OUTLINE = "outline";
     public static final String FACE_ANALOG = "analog";
 
     public static final String DEFAULT_FACE = FACE_STACKED;
@@ -44,16 +42,12 @@ public final class ClockFaceContract {
     public static final String[] FACE_IDS = {
         FACE_STACKED,
         FACE_INLINE,
-        FACE_SERIF,
-        FACE_OUTLINE,
         FACE_ANALOG,
     };
 
     public static final int[] FACE_COLORS = {
         0xFFFFFFFF,
         0xFFFFFFFF,
-        0xFFF6E7C1,
-        0xFFDFF3FF,
         0xFFFFFFFF,
     };
 

@@ -174,8 +174,6 @@
     <string name="clock_face_description">Clock face shown on the lock screen and always-on display</string>
     <string name="clock_face_face_stacked">Stacked</string>
     <string name="clock_face_face_inline">Modern</string>
-    <string name="clock_face_face_serif">Classic serif</string>
-    <string name="clock_face_face_outline">Thin</string>
     <string name="clock_face_face_analog">Analog</string>
     <string name="clock_face_preview_description">Drag the clock to move it and pinch to resize</string>
     <string name="clock_face_style_heading">Style</string>

@@ -145,8 +145,6 @@ fun ClockFacePreferences() {
     val faceLabels = mapOf(
         ClockFaceContract.FACE_STACKED to R.string.clock_face_face_stacked,
         ClockFaceContract.FACE_INLINE to R.string.clock_face_face_inline,
-        ClockFaceContract.FACE_SERIF to R.string.clock_face_face_serif,
-        ClockFaceContract.FACE_OUTLINE to R.string.clock_face_face_outline,
         ClockFaceContract.FACE_ANALOG to R.string.clock_face_face_analog,
     )
     val faceEntries = ClockFaceContract.FACE_IDS.map { faceId ->

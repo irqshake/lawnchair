@@ -40,6 +40,7 @@ public class ClockFaceView extends LinearLayout {
     private ClockDateView mDateView;
     private Typeface mDefaultTimeTypeface;
     private float mBaseTimeTextSizeSp;
+    private float mBaseDateTextSizeSp;
     private AnalogClockView mAnalogView;
 
     public ClockFaceView(Context context, String face) {
@@ -54,7 +55,11 @@ public class ClockFaceView extends LinearLayout {
                 ClockFaceContract.DEFAULT_GRADIENT_ENABLED,
                 ClockFaceContract.DEFAULT_GRADIENT_START,
                 ClockFaceContract.DEFAULT_GRADIENT_END,
-                ClockFaceContract.DEFAULT_GRADIENT_ANGLE));
+                ClockFaceContract.DEFAULT_GRADIENT_ANGLE,
+                ClockFaceContract.DEFAULT_SHOW_DATE,
+                ClockFaceContract.DEFAULT_DATE_SCALE,
+                ClockFaceContract.DEFAULT_DATE_OFFSET,
+                ClockFaceContract.DEFAULT_DATE_OFFSET));
     }
 
     public ClockFaceView(Context context, ClockFaceConfig config) {
@@ -103,7 +108,11 @@ public class ClockFaceView extends LinearLayout {
                 mConfig.gradientEnabled,
                 mConfig.gradientStart,
                 mConfig.gradientEnd,
-                mConfig.gradientAngle));
+                mConfig.gradientAngle,
+                mConfig.showDate,
+                mConfig.dateScale,
+                mConfig.dateOffsetX,
+                mConfig.dateOffsetY));
     }
 
     public void setClockStyle(int style) {
@@ -152,6 +161,7 @@ public class ClockFaceView extends LinearLayout {
         mAnalogView = null;
         mDefaultTimeTypeface = null;
         mBaseTimeTextSizeSp = 0f;
+        mBaseDateTextSizeSp = 0f;
 
         switch (mConfig.face) {
             case ClockFaceContract.FACE_INLINE:
@@ -198,7 +208,8 @@ public class ClockFaceView extends LinearLayout {
 
     private void addDateView(int sizeSp, float letterSpacing) {
         ClockDateView date = new ClockDateView(getContext());
-        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        mBaseDateTextSizeSp = sizeSp;
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * mConfig.dateScale);
         date.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         date.setLetterSpacing(letterSpacing);
         date.setGravity(Gravity.CENTER);
@@ -217,6 +228,10 @@ public class ClockFaceView extends LinearLayout {
     }
 
     private void applyFont() {
+        if (mDateView != null && mBaseDateTextSizeSp > 0f) {
+            mDateView.setTextSize(
+                    TypedValue.COMPLEX_UNIT_SP, mBaseDateTextSizeSp * mConfig.dateScale);
+        }
         if (mTimeView == null) {
             return;
         }
@@ -224,6 +239,7 @@ public class ClockFaceView extends LinearLayout {
             applyElongatedFont();
             return;
         }
+        mTimeView.setTightStacked(false);
         mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mBaseTimeTextSizeSp);
         mTimeView.setTextScaleX(1f);
         mTimeView.setLetterSpacing(0f);
@@ -287,6 +303,7 @@ public class ClockFaceView extends LinearLayout {
         }
         float sizePx = Math.min(desiredPx, maxSizePx);
         mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizePx / scaledDensity);
+        mTimeView.setTightStacked(stacked);
     }
 
     private String elongatedSample(boolean stacked) {
@@ -462,7 +479,7 @@ public class ClockFaceView extends LinearLayout {
             mTimeView.setShadowLayer(dp(8), 0f, dp(2), aod ? 0 : 0x66000000);
         }
         if (mDateView != null) {
-            mDateView.setVisibility(aod ? View.GONE : View.VISIBLE);
+            mDateView.setVisibility(aod || !mConfig.showDate ? View.GONE : View.VISIBLE);
             mDateView.setClockAppearance(
                     displayColor, gradient, gradientStart, gradientEnd, gradientAngle);
             mDateView.setShadowLayer(dp(6), 0f, dp(1), aod ? 0 : 0x66000000);
@@ -492,6 +509,11 @@ public class ClockFaceView extends LinearLayout {
         }
         setTranslationX(mConfig.offsetX * screenWidth);
         setTranslationY(mConfig.offsetY * screenHeight);
+        if (mDateView != null) {
+            float scaleDivisor = Math.max(0.01f, scale);
+            mDateView.setTranslationX(mConfig.dateOffsetX * screenWidth / scaleDivisor);
+            mDateView.setTranslationY(mConfig.dateOffsetY * screenHeight / scaleDivisor);
+        }
     }
 
     private static Shader createGradientShader(
@@ -533,6 +555,7 @@ public class ClockFaceView extends LinearLayout {
         private int mGradientEnd = Color.WHITE;
         private int mGradientAngle = 90;
         private boolean mCustomColon;
+        private boolean mTightStacked;
         private final Rect mGlyphBounds = new Rect();
 
         ClockTimeView(Context context) {
@@ -546,8 +569,68 @@ public class ClockFaceView extends LinearLayout {
             }
         }
 
+        void setTightStacked(boolean enabled) {
+            if (mTightStacked != enabled) {
+                mTightStacked = enabled;
+                requestLayout();
+                invalidate();
+            }
+        }
+
+        private float getTightStackedGap(Paint paint) {
+            paint.getTextBounds("0", 0, 1, mGlyphBounds);
+            return Math.max(1f, mGlyphBounds.height() * 0.08f);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            if (!mTightStacked) {
+                return;
+            }
+            CharSequence value = getText();
+            if (value == null || value.indexOf('\n') < 0) {
+                return;
+            }
+            Paint paint = getPaint();
+            paint.getTextBounds("0", 0, 1, mGlyphBounds);
+            float glyphHeight = mGlyphBounds.height();
+            float contentHeight = glyphHeight * 2f + getTightStackedGap(paint)
+                    + getCompoundPaddingTop() + getCompoundPaddingBottom();
+            int height = resolveSize(Math.round(contentHeight), heightMeasureSpec);
+            setMeasuredDimension(getMeasuredWidth(), height);
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
+            if (mTightStacked) {
+                CharSequence value = getText();
+                String text = value != null ? value.toString() : "";
+                int lineBreak = text.indexOf('\n');
+                if (lineBreak >= 0) {
+                    String firstLine = text.substring(0, lineBreak).trim();
+                    String secondLine = text.substring(lineBreak + 1).trim();
+                    Paint paint = getPaint();
+                    paint.getTextBounds("0", 0, 1, mGlyphBounds);
+                    float glyphHeight = mGlyphBounds.height();
+                    float gap = getTightStackedGap(paint);
+                    float contentHeight = glyphHeight * 2f + gap;
+                    float contentTop = getCompoundPaddingTop()
+                            + (getHeight() - getCompoundPaddingTop()
+                                    - getCompoundPaddingBottom() - contentHeight) / 2f;
+                    float firstBaseline = contentTop - mGlyphBounds.top;
+                    float secondBaseline = firstBaseline + glyphHeight + gap;
+                    float availableWidth = getWidth() - getCompoundPaddingLeft()
+                            - getCompoundPaddingRight();
+                    float firstX = getCompoundPaddingLeft()
+                            + (availableWidth - paint.measureText(firstLine)) / 2f;
+                    float secondX = getCompoundPaddingLeft()
+                            + (availableWidth - paint.measureText(secondLine)) / 2f;
+                    canvas.drawText(firstLine, firstX, firstBaseline, paint);
+                    canvas.drawText(secondLine, secondX, secondBaseline, paint);
+                    return;
+                }
+            }
             if (!mCustomColon) {
                 super.onDraw(canvas);
                 return;

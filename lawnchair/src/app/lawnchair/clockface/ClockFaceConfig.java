@@ -18,6 +18,10 @@ public final class ClockFaceConfig {
     public final int gradientStart;
     public final int gradientEnd;
     public final int gradientAngle;
+    public final boolean showDate;
+    public final float dateScale;
+    public final float dateOffsetX;
+    public final float dateOffsetY;
 
     public ClockFaceConfig(
             String face,
@@ -30,7 +34,11 @@ public final class ClockFaceConfig {
             boolean gradientEnabled,
             int gradientStart,
             int gradientEnd,
-            int gradientAngle) {
+            int gradientAngle,
+            boolean showDate,
+            float dateScale,
+            float dateOffsetX,
+            float dateOffsetY) {
         this.face = ClockFaceContract.normalize(face);
         this.color = ClockFaceContract.normalizeSolidColor(color);
         this.font = ClockFaceContract.normalizeFont(font);
@@ -44,6 +52,10 @@ public final class ClockFaceConfig {
         this.gradientEnd = ClockFaceContract.normalizeGradientColor(
                 gradientEnd, ClockFaceContract.DEFAULT_GRADIENT_END);
         this.gradientAngle = ClockFaceContract.normalizeGradientAngle(gradientAngle);
+        this.showDate = showDate;
+        this.dateScale = ClockFaceContract.clampDateScale(dateScale);
+        this.dateOffsetX = ClockFaceContract.clampDateOffset(dateOffsetX);
+        this.dateOffsetY = ClockFaceContract.clampDateOffset(dateOffsetY);
     }
 
     public static ClockFaceConfig defaults() {
@@ -58,7 +70,11 @@ public final class ClockFaceConfig {
                 ClockFaceContract.DEFAULT_GRADIENT_ENABLED,
                 ClockFaceContract.DEFAULT_GRADIENT_START,
                 ClockFaceContract.DEFAULT_GRADIENT_END,
-                ClockFaceContract.DEFAULT_GRADIENT_ANGLE);
+                ClockFaceContract.DEFAULT_GRADIENT_ANGLE,
+                ClockFaceContract.DEFAULT_SHOW_DATE,
+                ClockFaceContract.DEFAULT_DATE_SCALE,
+                ClockFaceContract.DEFAULT_DATE_OFFSET,
+                ClockFaceContract.DEFAULT_DATE_OFFSET);
     }
 
     public int getEffectiveColor() {
@@ -93,7 +109,15 @@ public final class ClockFaceConfig {
                 getInt(cursor, ClockFaceContract.COLUMN_GRADIENT_END,
                         ClockFaceContract.DEFAULT_GRADIENT_END),
                 getInt(cursor, ClockFaceContract.COLUMN_GRADIENT_ANGLE,
-                        ClockFaceContract.DEFAULT_GRADIENT_ANGLE));
+                        ClockFaceContract.DEFAULT_GRADIENT_ANGLE),
+                getInt(cursor, ClockFaceContract.COLUMN_SHOW_DATE,
+                        ClockFaceContract.DEFAULT_SHOW_DATE ? 1 : 0) != 0,
+                getFloat(cursor, ClockFaceContract.COLUMN_DATE_SCALE,
+                        ClockFaceContract.DEFAULT_DATE_SCALE),
+                getFloat(cursor, ClockFaceContract.COLUMN_DATE_OFFSET_X,
+                        ClockFaceContract.DEFAULT_DATE_OFFSET),
+                getFloat(cursor, ClockFaceContract.COLUMN_DATE_OFFSET_Y,
+                        ClockFaceContract.DEFAULT_DATE_OFFSET));
     }
 
     public ContentValues toContentValues() {
@@ -110,6 +134,10 @@ public final class ClockFaceConfig {
         values.put(ClockFaceContract.COLUMN_GRADIENT_START, gradientStart);
         values.put(ClockFaceContract.COLUMN_GRADIENT_END, gradientEnd);
         values.put(ClockFaceContract.COLUMN_GRADIENT_ANGLE, gradientAngle);
+        values.put(ClockFaceContract.COLUMN_SHOW_DATE, showDate ? 1 : 0);
+        values.put(ClockFaceContract.COLUMN_DATE_SCALE, dateScale);
+        values.put(ClockFaceContract.COLUMN_DATE_OFFSET_X, dateOffsetX);
+        values.put(ClockFaceContract.COLUMN_DATE_OFFSET_Y, dateOffsetY);
         return values;
     }
 
@@ -171,6 +199,10 @@ public final class ClockFaceConfig {
                 && gradientStart == that.gradientStart
                 && gradientEnd == that.gradientEnd
                 && gradientAngle == that.gradientAngle
+                && showDate == that.showDate
+                && Float.compare(dateScale, that.dateScale) == 0
+                && Float.compare(dateOffsetX, that.dateOffsetX) == 0
+                && Float.compare(dateOffsetY, that.dateOffsetY) == 0
                 && face.equals(that.face)
                 && font.equals(that.font);
     }
@@ -178,7 +210,8 @@ public final class ClockFaceConfig {
     @Override
     public int hashCode() {
         return Objects.hash(face, color, font, fontElongation, scale, offsetX, offsetY,
-                gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+                gradientEnabled, gradientStart, gradientEnd, gradientAngle,
+                showDate, dateScale, dateOffsetX, dateOffsetY);
     }
 
     @Override
@@ -187,6 +220,8 @@ public final class ClockFaceConfig {
                 + ", fontElongation=" + fontElongation
                 + ", scale=" + scale + ", offsetX=" + offsetX + ", offsetY=" + offsetY
                 + ", gradientEnabled=" + gradientEnabled + ", gradientStart=" + gradientStart
-                + ", gradientEnd=" + gradientEnd + ", gradientAngle=" + gradientAngle + "}";
+                + ", gradientEnd=" + gradientEnd + ", gradientAngle=" + gradientAngle
+                + ", showDate=" + showDate + ", dateScale=" + dateScale
+                + ", dateOffsetX=" + dateOffsetX + ", dateOffsetY=" + dateOffsetY + "}";
     }
 }

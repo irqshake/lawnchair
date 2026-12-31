@@ -212,6 +212,14 @@
     <string name="clock_face_position_y_label">Vertical position</string>
     <string name="clock_face_reset_position">Reset size and placement</string>
     <string name="clock_face_reset_position_description">Restore the default size and position</string>
+    <string name="clock_face_date_heading">Date</string>
+    <string name="clock_face_show_date_label">Show date</string>
+    <string name="clock_face_show_date_description">Show the date with the clock face</string>
+    <string name="clock_face_date_size_label">Date size</string>
+    <string name="clock_face_date_position_x_label">Date horizontal position</string>
+    <string name="clock_face_date_position_y_label">Date vertical position</string>
+    <string name="clock_face_reset_date">Reset date size and placement</string>
+    <string name="clock_face_reset_date_description">Restore the default date size and position</string>
     <string name="clock_face_done">Done</string>
 
     <string name="general_label">General</string>

@@ -109,6 +109,10 @@ private data class ClockFaceSettings(
     val gradientStart: Int = ClockFaceContract.DEFAULT_GRADIENT_START,
     val gradientEnd: Int = ClockFaceContract.DEFAULT_GRADIENT_END,
     val gradientAngle: Int = ClockFaceContract.DEFAULT_GRADIENT_ANGLE,
+    val showDate: Boolean = ClockFaceContract.DEFAULT_SHOW_DATE,
+    val dateScale: Float = ClockFaceContract.DEFAULT_DATE_SCALE,
+    val dateOffsetX: Float = ClockFaceContract.DEFAULT_DATE_OFFSET,
+    val dateOffsetY: Float = ClockFaceContract.DEFAULT_DATE_OFFSET,
 ) {
     fun toConfig(): ClockFaceConfig = ClockFaceConfig(
         face,
@@ -122,6 +126,10 @@ private data class ClockFaceSettings(
         gradientStart,
         gradientEnd,
         gradientAngle,
+        showDate,
+        dateScale,
+        dateOffsetX,
+        dateOffsetY,
     )
 }
 
@@ -320,6 +328,60 @@ fun ClockFacePreferences() {
                     )
                 },
             )
+        }
+
+        PreferenceGroup(heading = stringResource(id = R.string.clock_face_date_heading)) {
+            SwitchPreference(
+                checked = settings.showDate,
+                onCheckedChange = { showDate ->
+                    settings = settings.copy(showDate = showDate)
+                },
+                label = stringResource(id = R.string.clock_face_show_date_label),
+                description = stringResource(id = R.string.clock_face_show_date_description),
+            )
+            if (settings.showDate) {
+                ClockSliderPreference(
+                    label = stringResource(id = R.string.clock_face_date_size_label),
+                    value = settings.dateScale,
+                    valueRange = ClockFaceContract.MIN_DATE_SCALE..ClockFaceContract.MAX_DATE_SCALE,
+                    step = 0.05f,
+                    showAsPercentage = true,
+                    onValueChange = { value ->
+                        settings = settings.copy(dateScale = value)
+                    },
+                )
+                ClockSliderPreference(
+                    label = stringResource(id = R.string.clock_face_date_position_x_label),
+                    value = settings.dateOffsetX,
+                    valueRange = ClockFaceContract.MIN_OFFSET..ClockFaceContract.MAX_OFFSET,
+                    step = 0.05f,
+                    showAsPercentage = true,
+                    onValueChange = { value ->
+                        settings = settings.copy(dateOffsetX = value)
+                    },
+                )
+                ClockSliderPreference(
+                    label = stringResource(id = R.string.clock_face_date_position_y_label),
+                    value = settings.dateOffsetY,
+                    valueRange = ClockFaceContract.MIN_OFFSET..ClockFaceContract.MAX_OFFSET,
+                    step = 0.05f,
+                    showAsPercentage = true,
+                    onValueChange = { value ->
+                        settings = settings.copy(dateOffsetY = value)
+                    },
+                )
+                ClickablePreference(
+                    label = stringResource(id = R.string.clock_face_reset_date),
+                    subtitle = stringResource(id = R.string.clock_face_reset_date_description),
+                    onClick = {
+                        settings = settings.copy(
+                            dateScale = ClockFaceContract.DEFAULT_DATE_SCALE,
+                            dateOffsetX = ClockFaceContract.DEFAULT_DATE_OFFSET,
+                            dateOffsetY = ClockFaceContract.DEFAULT_DATE_OFFSET,
+                        )
+                    },
+                )
+            }
         }
     }
 }
@@ -771,6 +833,10 @@ private fun readClockFaceSettings(context: Context): ClockFaceSettings {
                 gradientStart = config.gradientStart,
                 gradientEnd = config.gradientEnd,
                 gradientAngle = config.gradientAngle,
+                showDate = config.showDate,
+                dateScale = config.dateScale,
+                dateOffsetX = config.dateOffsetX,
+                dateOffsetY = config.dateOffsetY,
             )
         } else {
             ClockFaceSettings()

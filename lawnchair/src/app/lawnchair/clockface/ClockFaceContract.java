@@ -17,6 +17,10 @@ public final class ClockFaceContract {
     public static final String COLUMN_GRADIENT_START = "gradient_start";
     public static final String COLUMN_GRADIENT_END = "gradient_end";
     public static final String COLUMN_GRADIENT_ANGLE = "gradient_angle";
+    public static final String COLUMN_SHOW_DATE = "show_date";
+    public static final String COLUMN_DATE_SCALE = "date_scale";
+    public static final String COLUMN_DATE_OFFSET_X = "date_offset_x";
+    public static final String COLUMN_DATE_OFFSET_Y = "date_offset_y";
 
     public static final String PREF_NAME = "clock_face_selection";
     public static final String PREF_SELECTED_FACE = "selected_face";
@@ -30,6 +34,10 @@ public final class ClockFaceContract {
     public static final String PREF_GRADIENT_START = "clock_gradient_start";
     public static final String PREF_GRADIENT_END = "clock_gradient_end";
     public static final String PREF_GRADIENT_ANGLE = "clock_gradient_angle";
+    public static final String PREF_SHOW_DATE = "clock_show_date";
+    public static final String PREF_DATE_SCALE = "clock_date_scale";
+    public static final String PREF_DATE_OFFSET_X = "clock_date_offset_x";
+    public static final String PREF_DATE_OFFSET_Y = "clock_date_offset_y";
 
     public static final int COLOR_DEFAULT = Integer.MIN_VALUE;
 
@@ -122,6 +130,11 @@ public final class ClockFaceContract {
     public static final int DEFAULT_GRADIENT_START = 0xFFFFFFFF;
     public static final int DEFAULT_GRADIENT_END = 0xFF80D8FF;
     public static final int DEFAULT_GRADIENT_ANGLE = 90;
+    public static final boolean DEFAULT_SHOW_DATE = true;
+    public static final float DEFAULT_DATE_SCALE = 1.0f;
+    public static final float MIN_DATE_SCALE = 0.5f;
+    public static final float MAX_DATE_SCALE = 2.5f;
+    public static final float DEFAULT_DATE_OFFSET = 0.0f;
 
     private ClockFaceContract() {
     }
@@ -207,6 +220,20 @@ public final class ClockFaceContract {
     public static float clampOffset(float offset) {
         if (Float.isNaN(offset) || Float.isInfinite(offset)) {
             return DEFAULT_OFFSET;
+        }
+        return Math.max(MIN_OFFSET, Math.min(MAX_OFFSET, offset));
+    }
+
+    public static float clampDateScale(float scale) {
+        if (Float.isNaN(scale) || Float.isInfinite(scale)) {
+            return DEFAULT_DATE_SCALE;
+        }
+        return Math.max(MIN_DATE_SCALE, Math.min(MAX_DATE_SCALE, scale));
+    }
+
+    public static float clampDateOffset(float offset) {
+        if (Float.isNaN(offset) || Float.isInfinite(offset)) {
+            return DEFAULT_DATE_OFFSET;
         }
         return Math.max(MIN_OFFSET, Math.min(MAX_OFFSET, offset));
     }

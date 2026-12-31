@@ -30,6 +30,10 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         ClockFaceContract.COLUMN_GRADIENT_START,
         ClockFaceContract.COLUMN_GRADIENT_END,
         ClockFaceContract.COLUMN_GRADIENT_ANGLE,
+        ClockFaceContract.COLUMN_SHOW_DATE,
+        ClockFaceContract.COLUMN_DATE_SCALE,
+        ClockFaceContract.COLUMN_DATE_OFFSET_X,
+        ClockFaceContract.COLUMN_DATE_OFFSET_Y,
     };
 
     private final UriMatcher mMatcher = new UriMatcher(UriMatcher.NO_MATCH);
@@ -80,8 +84,21 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         int gradientAngle = getIntPref(
                 ClockFaceContract.PREF_GRADIENT_ANGLE,
                 ClockFaceContract.DEFAULT_GRADIENT_ANGLE);
+        boolean showDate = getBooleanPref(
+                ClockFaceContract.PREF_SHOW_DATE,
+                ClockFaceContract.DEFAULT_SHOW_DATE);
+        float dateScale = getFloatPref(
+                ClockFaceContract.PREF_DATE_SCALE,
+                ClockFaceContract.DEFAULT_DATE_SCALE);
+        float dateOffsetX = getFloatPref(
+                ClockFaceContract.PREF_DATE_OFFSET_X,
+                ClockFaceContract.DEFAULT_DATE_OFFSET);
+        float dateOffsetY = getFloatPref(
+                ClockFaceContract.PREF_DATE_OFFSET_Y,
+                ClockFaceContract.DEFAULT_DATE_OFFSET);
         return new ClockFaceConfig(face, color, font, fontElongation, scale, offsetX, offsetY,
-                gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+                gradientEnabled, gradientStart, gradientEnd, gradientAngle,
+                showDate, dateScale, dateOffsetX, dateOffsetY);
     }
 
     private String getStringPref(String key, String fallback) {
@@ -144,7 +161,11 @@ public class ClockFaceSelectionProvider extends ContentProvider {
                 .add(ClockFaceContract.COLUMN_GRADIENT_ENABLED, config.gradientEnabled ? 1 : 0)
                 .add(ClockFaceContract.COLUMN_GRADIENT_START, config.gradientStart)
                 .add(ClockFaceContract.COLUMN_GRADIENT_END, config.gradientEnd)
-                .add(ClockFaceContract.COLUMN_GRADIENT_ANGLE, config.gradientAngle);
+                .add(ClockFaceContract.COLUMN_GRADIENT_ANGLE, config.gradientAngle)
+                .add(ClockFaceContract.COLUMN_SHOW_DATE, config.showDate ? 1 : 0)
+                .add(ClockFaceContract.COLUMN_DATE_SCALE, config.dateScale)
+                .add(ClockFaceContract.COLUMN_DATE_OFFSET_X, config.dateOffsetX)
+                .add(ClockFaceContract.COLUMN_DATE_OFFSET_Y, config.dateOffsetY);
         if (getContext() != null) {
             cursor.setNotificationUri(getContext().getContentResolver(), getSelectionUri());
         }
@@ -205,6 +226,10 @@ public class ClockFaceSelectionProvider extends ContentProvider {
         int gradientStart = current.gradientStart;
         int gradientEnd = current.gradientEnd;
         int gradientAngle = current.gradientAngle;
+        boolean showDate = current.showDate;
+        float dateScale = current.dateScale;
+        float dateOffsetX = current.dateOffsetX;
+        float dateOffsetY = current.dateOffsetY;
 
         if (values.containsKey(ClockFaceContract.COLUMN_FACE)) {
             face = values.getAsString(ClockFaceContract.COLUMN_FACE);
@@ -276,9 +301,39 @@ public class ClockFaceSelectionProvider extends ContentProvider {
                 gradientAngle = value;
             }
         }
+        if (values.containsKey(ClockFaceContract.COLUMN_SHOW_DATE)) {
+            Object value = values.get(ClockFaceContract.COLUMN_SHOW_DATE);
+            if (value instanceof Boolean) {
+                showDate = (Boolean) value;
+            } else if (value instanceof Number) {
+                showDate = ((Number) value).intValue() != 0;
+            } else if (value instanceof String) {
+                String text = (String) value;
+                showDate = "1".equals(text) || "true".equalsIgnoreCase(text);
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_DATE_SCALE)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_DATE_SCALE);
+            if (value != null) {
+                dateScale = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_DATE_OFFSET_X)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_DATE_OFFSET_X);
+            if (value != null) {
+                dateOffsetX = value;
+            }
+        }
+        if (values.containsKey(ClockFaceContract.COLUMN_DATE_OFFSET_Y)) {
+            Float value = values.getAsFloat(ClockFaceContract.COLUMN_DATE_OFFSET_Y);
+            if (value != null) {
+                dateOffsetY = value;
+            }
+        }
 
         ClockFaceConfig next = new ClockFaceConfig(face, color, font, fontElongation, scale,
-                offsetX, offsetY, gradientEnabled, gradientStart, gradientEnd, gradientAngle);
+                offsetX, offsetY, gradientEnabled, gradientStart, gradientEnd, gradientAngle,
+                showDate, dateScale, dateOffsetX, dateOffsetY);
         mPreferences.edit()
                 .putString(ClockFaceContract.PREF_SELECTED_FACE, next.face)
                 .putInt(ClockFaceContract.PREF_COLOR, next.color)
@@ -291,6 +346,10 @@ public class ClockFaceSelectionProvider extends ContentProvider {
                 .putInt(ClockFaceContract.PREF_GRADIENT_START, next.gradientStart)
                 .putInt(ClockFaceContract.PREF_GRADIENT_END, next.gradientEnd)
                 .putInt(ClockFaceContract.PREF_GRADIENT_ANGLE, next.gradientAngle)
+                .putBoolean(ClockFaceContract.PREF_SHOW_DATE, next.showDate)
+                .putFloat(ClockFaceContract.PREF_DATE_SCALE, next.dateScale)
+                .putFloat(ClockFaceContract.PREF_DATE_OFFSET_X, next.dateOffsetX)
+                .putFloat(ClockFaceContract.PREF_DATE_OFFSET_Y, next.dateOffsetY)
                 .apply();
         if (!next.equals(current) && getContext() != null) {
             getContext().getContentResolver().notifyChange(getSelectionUri(), null);
@@ -319,6 +378,10 @@ public class ClockFaceSelectionProvider extends ContentProvider {
             result.putInt(ClockFaceContract.COLUMN_GRADIENT_START, config.gradientStart);
             result.putInt(ClockFaceContract.COLUMN_GRADIENT_END, config.gradientEnd);
             result.putInt(ClockFaceContract.COLUMN_GRADIENT_ANGLE, config.gradientAngle);
+            result.putBoolean(ClockFaceContract.COLUMN_SHOW_DATE, config.showDate);
+            result.putFloat(ClockFaceContract.COLUMN_DATE_SCALE, config.dateScale);
+            result.putFloat(ClockFaceContract.COLUMN_DATE_OFFSET_X, config.dateOffsetX);
+            result.putFloat(ClockFaceContract.COLUMN_DATE_OFFSET_Y, config.dateOffsetY);
             return result;
         }
         if ("set_face".equals(method) && arg != null) {

@@ -589,7 +589,7 @@ public class ClockFaceView extends LinearLayout {
                 return;
             }
             CharSequence value = getText();
-            if (value == null || value.indexOf('\n') < 0) {
+            if (value == null || value.toString().indexOf('\n') < 0) {
                 return;
             }
             Paint paint = getPaint();
